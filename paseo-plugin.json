@@ -1,0 +1,9 @@
+{
+  "id": "harness-sync-usage",
+  "name": "Harness Sync Usage",
+  "description": "Shows live AI credit balances, burn rate, and runway from Harness Sync in Paseo, and keeps sidebar layout in sync across Macs.",
+  "media": [],
+  "requirements": {
+    "paseo": ">=0.21.3"
+  }
+}

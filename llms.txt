@@ -1,0 +1,9 @@
+# Harness Sync Usage
+
+> Paseo plugin for macOS that shows live AI credit balances, burn rate, and runway from Harness Sync, and syncs Paseo's sidebar layout across Macs.
+
+## Docs
+
+- [README](https://github.com/0xCosmosly/harness-sync-usage/blob/main/README.md): overview, install, usage, and agent notes
+- [OVERVIEW.md](https://github.com/0xCosmosly/harness-sync-usage/blob/main/OVERVIEW.md): Paseo plugin listing overview and data disclosures
+- [CHANGELOG.md](https://github.com/0xCosmosly/harness-sync-usage/blob/main/CHANGELOG.md): release history

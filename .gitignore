@@ -1,0 +1,7 @@
+node_modules/
+sync-state/
+.rstack/
+test-evidence/
+dist/
+.DS_Store
+*.log
