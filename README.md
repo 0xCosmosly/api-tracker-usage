@@ -19,6 +19,8 @@ People using **Paseo** and **Harness Sync** on macOS who want live AI credit bal
 paseo plugin add git:0xCosmosly/harness-sync-usage
 ```
 
+> This plugin is not currently in the Paseo plugin gallery, so install it directly from GitHub above. Listing it in the gallery may be reconsidered in the future if there is enough adoption.
+
 ## How to use
 
 1. Keep **Harness Sync** running so it updates your local `balances.json`.
