@@ -13,10 +13,10 @@ export function sidebarStatePath(): string {
   return path.join(home, "sidebar-sync.json");
 }
 
-/** Pre-0.2 installed builds kept the snapshot inside the plugin folder. */
+/** Pre-0.2 (and pre-rename) installed builds kept the snapshot inside the plugin folder. */
 function legacySidebarStatePath(): string {
   const home = process.env.PASEO_HOME || path.join(os.homedir(), ".paseo");
-  return path.join(home, "plugins", "api-tracker-usage", "sync-state", "sidebar.json");
+  return path.join(home, "plugins", "harness-sync-usage", "sync-state", "sidebar.json");
 }
 
 async function readSidebarStateFile(file: string): Promise<SidebarState | null> {
