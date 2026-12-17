@@ -1,7 +1,7 @@
 {
-  "id": "harness-sync-usage",
-  "name": "Harness Sync Usage",
-  "description": "Shows live AI credit balances, burn rate, and runway from Harness Sync in Paseo, and keeps sidebar layout in sync across Macs.",
+  "id": "api-tracker-usage",
+  "name": "API Tracker Usage",
+  "description": "Shows live AI credit balances, burn rate, and runway from API Tracker in Paseo, and keeps sidebar layout in sync across Macs.",
   "media": [],
   "requirements": {
     "paseo": ">=0.21.3"

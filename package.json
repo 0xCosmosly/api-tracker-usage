@@ -1,11 +1,11 @@
 {
-  "name": "harness-sync-usage",
-  "version": "0.1.0",
-  "description": "Paseo plugin for macOS that shows live AI credit balances, burn rate, and runway from Harness Sync, and syncs Paseo's sidebar layout across Macs.",
+  "name": "api-tracker-usage",
+  "version": "0.2.0",
+  "description": "Paseo plugin for macOS that shows live AI credit balances, burn rate, and runway from API Tracker, and syncs Paseo's sidebar layout across Macs.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/0xCosmosly/harness-sync-usage.git"
+    "url": "git+https://github.com/0xCosmosly/api-tracker-usage.git"
   },
   "files": [
     "paseo-plugin.json",

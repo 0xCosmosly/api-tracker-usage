@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { resolveHarnessSyncResourcesDirs, scanResourceProviderIds } from "./server/icons";
+import { resolveAPITrackerIconsDirs, scanIconProviderIds } from "./server/icons";
 import { getSidebarState, putSidebarState } from "./server/sidebar-sync";
 import { getSidebarStateRpc, putSidebarStateRpc } from "./shared/sidebar-sync";
 import {
@@ -17,7 +17,7 @@ import {
   SAFE_PROVIDER_ID,
 } from "./server/usage";
 
-const HARNESS_SYNC_CACHE_TTL_MS = 30_000;
+const API_TRACKER_CACHE_TTL_MS = 30_000;
 const RELOAD_DEBOUNCE_MS = 2_000;
 
 function resolvePaseoCli(): string {
@@ -37,7 +37,7 @@ function watchForNewProviders(
   registeredIds: ReadonlySet<string>,
   iconById: ReadonlyMap<string, string>,
 ): () => void {
-  if (process.env.HARNESS_SYNC_BALANCES_PATH || process.env.HARNESS_SYNC_RESOURCES_DIR) {
+  if (process.env.API_TRACKER_BALANCES_PATH || process.env.API_TRACKER_ICONS_DIR) {
     return () => {};
   }
 
@@ -52,28 +52,28 @@ function watchForNewProviders(
       const lower = entry.id.trim().toLowerCase();
       return SAFE_PROVIDER_ID.test(lower) && !registeredIds.has(lower);
     });
-    const resourceIds = scanResourceProviderIds();
-    const hasNewResourceIcon = resourceIds.some((id) => {
+    const iconIds = scanIconProviderIds();
+    const hasNewIcon = iconIds.some((id) => {
       const lower = id.toLowerCase();
       return SAFE_PROVIDER_ID.test(lower) && !registeredIds.has(lower);
     });
 
-    if (!hasNewBalanceProvider && !hasNewResourceIcon) return;
+    if (!hasNewBalanceProvider && !hasNewIcon) return;
 
     reloadTriggered = true;
     try {
-      const child = spawn(resolvePaseoCli(), ["plugin", "reload", "harness-sync-usage"], {
+      const child = spawn(resolvePaseoCli(), ["plugin", "reload", "api-tracker-usage"], {
         detached: true,
         stdio: "ignore",
       });
       child.on("error", (error) => {
         reloadTriggered = false;
-        console.error("[harness-sync-usage] auto-reload spawn failed:", error);
+        console.error("[api-tracker-usage] auto-reload spawn failed:", error);
       });
       child.unref();
     } catch (error) {
       reloadTriggered = false;
-      console.error("[harness-sync-usage] auto-reload failed:", error);
+      console.error("[api-tracker-usage] auto-reload failed:", error);
     }
   };
 
@@ -89,7 +89,7 @@ function watchForNewProviders(
 
   const watchDirs = [
     path.dirname(resolveBalancesFilePath()),
-    ...resolveHarnessSyncResourcesDirs(),
+    ...resolveAPITrackerIconsDirs(),
   ];
 
   for (const dir of watchDirs) {
@@ -125,11 +125,11 @@ export default function contribute(server: PluginServerContext) {
 
   for (const provider of providers) {
     server.registerUsageSource({
-      id: `harness-sync-${provider.id}`,
+      id: `api-tracker-${provider.id}`,
       label: provider.label,
       icon: provider.icon,
       providers: ["omp", "opencode", "pi"],
-      cacheTtlMs: HARNESS_SYNC_CACHE_TTL_MS,
+      cacheTtlMs: API_TRACKER_CACHE_TTL_MS,
       input: inputSchema,
       discover: (scope) => discoverProvider(scope, provider.id),
       fetch: fetchUsage,
@@ -138,11 +138,11 @@ export default function contribute(server: PluginServerContext) {
 
   // Fallback source for any custom/future provider added before the next reload.
   server.registerUsageSource({
-    id: "harness-sync",
-    label: "Harness Sync",
+    id: "api-tracker",
+    label: "API Tracker",
     icon: "icon.svg",
     providers: ["omp", "opencode", "pi"],
-    cacheTtlMs: HARNESS_SYNC_CACHE_TTL_MS,
+    cacheTtlMs: API_TRACKER_CACHE_TTL_MS,
     input: inputSchema,
     discover: (scope) => discoverFallback(scope, registeredIds),
     fetch: fetchUsage,

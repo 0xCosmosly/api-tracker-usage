@@ -3,11 +3,14 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { deflateSync } from "node:zlib";
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { startSidebarSync } from "../client/sidebar-sync";
-import { stable } from "../client/web";
-import { pngMaskBufferToSvg, scanResourceProviderIds } from "../server/icons";
+import { applySnapshot, readSnapshot, stable } from "../client/web";
+import {
+  ensureProviderIcon,
+  readProviderIconManifest,
+  scanIconProviderIds,
+} from "../server/icons";
 import { getSidebarState, putSidebarState } from "../server/sidebar-sync";
 import { discoverFallback, discoverProvider, fetchUsage, resolveProviderSpecs } from "../server/usage";
 import { getSidebarStateRpc, putSidebarStateRpc } from "../shared/sidebar-sync";
@@ -16,63 +19,17 @@ function makeTempDir(prefix: string): string {
   return mkdtempSync(path.join(os.tmpdir(), prefix));
 }
 
-function makeTinyPng(width: number, height: number): Buffer {
-  const crcTable = new Uint32Array(256);
-  for (let n = 0; n < 256; n++) {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = (c & 1) ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    crcTable[n] = c >>> 0;
-  }
-  const crc32 = (buf: Buffer): number => {
-    let c = 0xffffffff;
-    for (const b of buf) c = crcTable[(c ^ b) & 0xff]! ^ (c >>> 8);
-    return (c ^ 0xffffffff) >>> 0;
-  };
-  const chunk = (type: string, data: Buffer): Buffer => {
-    const len = Buffer.alloc(4);
-    len.writeUInt32BE(data.length, 0);
-    const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
-    const crc = Buffer.alloc(4);
-    crc.writeUInt32BE(crc32(body), 0);
-    return Buffer.concat([len, body, crc]);
-  };
-
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(width, 0);
-  ihdr.writeUInt32BE(height, 4);
-  ihdr[8] = 8; // bit depth
-  ihdr[9] = 6; // RGBA
-
-  const stride = 1 + width * 4;
-  const raw = Buffer.alloc(stride * height);
-  for (let y = 0; y < height; y++) {
-    raw[y * stride] = 0; // filter 0
-    for (let x = 0; x < width; x++) {
-      const off = y * stride + 1 + x * 4;
-      raw[off] = 0;
-      raw[off + 1] = 0;
-      raw[off + 2] = 0;
-      raw[off + 3] = 255;
-    }
-  }
-
-  return Buffer.concat([
-    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    chunk("IHDR", ihdr),
-    chunk("IDAT", deflateSync(raw)),
-    chunk("IEND", Buffer.alloc(0)),
-  ]);
-}
+const TINY_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><path d="M0 0h4v4H0z"/></svg>';
 
 test("usage discovery and fetchUsage read balances, burn rate, runway, and clear errors", async () => {
   const dir = makeTempDir("hsu-usage-");
   const balancesPath = path.join(dir, "balances.json");
-  const prevBalances = process.env.HARNESS_SYNC_BALANCES_PATH;
-  const prevRes = process.env.HARNESS_SYNC_RESOURCES_DIR;
+  const prevBalances = process.env.API_TRACKER_BALANCES_PATH;
+  const prevIcons = process.env.API_TRACKER_ICONS_DIR;
 
   try {
-    process.env.HARNESS_SYNC_BALANCES_PATH = balancesPath;
-    process.env.HARNESS_SYNC_RESOURCES_DIR = dir;
+    process.env.API_TRACKER_BALANCES_PATH = balancesPath;
+    process.env.API_TRACKER_ICONS_DIR = path.join(dir, "icons");
 
     const nowSec = Math.floor(Date.now() / 1000);
     writeFileSync(
@@ -116,7 +73,7 @@ test("usage discovery and fetchUsage read balances, burn rate, runway, and clear
     const sessionHit = await discoverProvider({ kind: "session", provider: "omp", env: {}, model: "refuseless/deepseek" }, "refuseless");
     assert.equal(sessionHit.length, 1);
 
-    const fallback = await discoverFallback({ kind: "global" });
+    const fallback = await discoverFallback({ kind: "global" }, new Set(["refuseless"]));
     assert.deepEqual(
       fallback.map((a) => a.key),
       ["custompro"],
@@ -163,37 +120,40 @@ test("usage discovery and fetchUsage read balances, burn rate, runway, and clear
     rmSync(balancesPath);
     await assert.rejects(
       () => fetchUsage({ filePath: balancesPath, providerId: "refuseless" }),
-      /Couldn't find Harness Sync balances/,
+      /Couldn't find API Tracker balances/,
     );
   } finally {
-    if (prevBalances === undefined) delete process.env.HARNESS_SYNC_BALANCES_PATH;
-    else process.env.HARNESS_SYNC_BALANCES_PATH = prevBalances;
-    if (prevRes === undefined) delete process.env.HARNESS_SYNC_RESOURCES_DIR;
-    else process.env.HARNESS_SYNC_RESOURCES_DIR = prevRes;
+    if (prevBalances === undefined) delete process.env.API_TRACKER_BALANCES_PATH;
+    else process.env.API_TRACKER_BALANCES_PATH = prevBalances;
+    if (prevIcons === undefined) delete process.env.API_TRACKER_ICONS_DIR;
+    else process.env.API_TRACKER_ICONS_DIR = prevIcons;
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test("icons converts PNG mask to valid SVG and scans resource provider IDs", () => {
+test("icons consume API Tracker's exported SVG manifest and copy icons into the plugin", () => {
   const dir = makeTempDir("hsu-icons-");
+  const pluginRoot = makeTempDir("hsu-plugin-root-");
   try {
-    writeFileSync(path.join(dir, "acme-mask.png"), makeTinyPng(4, 4));
-    writeFileSync(path.join(dir, "beta.svg"), "<svg></svg>");
-    const ids = scanResourceProviderIds([dir]).sort();
-    assert.deepEqual(ids, ["acme", "beta"]);
+    writeFileSync(path.join(dir, "acme.svg"), TINY_SVG);
+    writeFileSync(path.join(dir, "ignored.png"), "not an icon");
+    writeFileSync(
+      path.join(dir, "manifest.json"),
+      JSON.stringify([
+        { id: "acme", name: "Acme Pro", icon: "acme.svg" },
+        { id: "../bad", name: "Bad", icon: "bad.svg" },
+      ]),
+    );
+    assert.deepEqual(readProviderIconManifest([dir]), [{ id: "acme", label: "Acme Pro" }]);
+    assert.deepEqual(scanIconProviderIds([dir]), ["acme"]);
 
-    const svg = pngMaskBufferToSvg(makeTinyPng(4, 4));
-    assert.ok(svg && svg.includes("<svg") && svg.includes("viewBox=\"0 0 4 4\""));
-
-    // Corrupted zlib IDAT payload returns null instead of throwing
-    const good = makeTinyPng(4, 4);
-    const idatPos = good.indexOf(Buffer.from("IDAT"));
-    if (idatPos >= 0) {
-      good[idatPos + 6] ^= 0xff;
-      assert.equal(pngMaskBufferToSvg(good), null);
-    }
+    const icon = ensureProviderIcon("acme", pluginRoot, [dir]);
+    assert.equal(icon, "icons/acme.svg");
+    assert.equal(readFileSync(path.join(pluginRoot, "icons", "acme.svg"), "utf8"), TINY_SVG);
+    assert.equal(ensureProviderIcon("missing", pluginRoot, [dir]), "icon.svg");
   } finally {
     rmSync(dir, { recursive: true, force: true });
+    rmSync(pluginRoot, { recursive: true, force: true });
   }
 });
 
@@ -218,9 +178,7 @@ test("server sidebar-sync persists and rejects older writes", async () => {
     assert.equal(stale.stored, false);
     assert.equal(stale.state?.updatedAt, 2000);
 
-    const saved = JSON.parse(
-      readFileSync(path.join(home, "plugins", "harness-sync-usage", "sync-state", "sidebar.json"), "utf8"),
-    ) as { updatedAt: number };
+    const saved = JSON.parse(readFileSync(path.join(home, "sidebar-sync.json"), "utf8")) as { updatedAt: number };
     assert.equal(saved.updatedAt, 2000);
 
     // Concurrent writes do not collide on temp files and newest updatedAt wins
@@ -335,21 +293,88 @@ test("client sidebar-sync never self-reloads after local edit or focus loss", as
   }
 });
 
-test("resolveProviderSpecs works cleanly without balances.json", () => {
-  const dir = makeTempDir("hsu-specs-");
-  const prevBalances = process.env.HARNESS_SYNC_BALANCES_PATH;
-  const prevRes = process.env.HARNESS_SYNC_RESOURCES_DIR;
+test("client sidebar snapshots keep per-computer filters local", () => {
+  const g = globalThis as Record<string, unknown>;
+  const origLocalStorage = g.localStorage;
+  const store = new Map<string, string>();
+  g.localStorage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => { store.set(k, v); },
+  };
   try {
-    process.env.HARNESS_SYNC_BALANCES_PATH = path.join(dir, "missing.json");
-    process.env.HARNESS_SYNC_RESOURCES_DIR = dir;
-    mkdirSync(dir, { recursive: true });
-    const specs = resolveProviderSpecs();
-    assert.ok(specs.length >= 11);
+    store.set(
+      "sidebar-view",
+      JSON.stringify({
+        state: {
+          workspaceSort: "manual",
+          groupMode: "project",
+          hostFilters: ["srv_main"],
+          projectFilters: ["host:srv_main:/Users/ray/App"],
+          labelFilter: { labels: ["urgent"] },
+        },
+        version: 8,
+      }),
+    );
+
+    const uploaded = readSnapshot() as Record<string, unknown>;
+    const uploadedView = uploaded["sidebar-view"] as { state: Record<string, unknown> };
+    assert.deepEqual(uploadedView.state, { workspaceSort: "manual", groupMode: "project" });
+
+    // A remote layout change must not copy the remote filters or erase local ones.
+    applySnapshot({
+      "sidebar-view": {
+        state: {
+          workspaceSort: "lastPrompt",
+          groupMode: "status",
+          hostFilters: ["srv_server"],
+          projectFilters: [],
+          labelFilter: { labels: [] },
+        },
+        version: 8,
+      },
+    });
+    const merged = JSON.parse(store.get("sidebar-view")!) as { state: Record<string, unknown> };
+    assert.equal(merged.state.groupMode, "status");
+    assert.equal(merged.state.workspaceSort, "lastPrompt");
+    assert.deepEqual(merged.state.hostFilters, ["srv_main"]);
+    assert.deepEqual(merged.state.projectFilters, ["host:srv_main:/Users/ray/App"]);
+    assert.deepEqual(merged.state.labelFilter, { labels: ["urgent"] });
   } finally {
-    if (prevBalances === undefined) delete process.env.HARNESS_SYNC_BALANCES_PATH;
-    else process.env.HARNESS_SYNC_BALANCES_PATH = prevBalances;
-    if (prevRes === undefined) delete process.env.HARNESS_SYNC_RESOURCES_DIR;
-    else process.env.HARNESS_SYNC_RESOURCES_DIR = prevRes;
+    if (origLocalStorage === undefined) delete g.localStorage; else g.localStorage = origLocalStorage;
+  }
+});
+
+test("resolveProviderSpecs uses the exported icon manifest without balances.json", () => {
+  const dir = makeTempDir("hsu-specs-");
+  const prevBalances = process.env.API_TRACKER_BALANCES_PATH;
+  const prevIcons = process.env.API_TRACKER_ICONS_DIR;
+  try {
+    const iconsDir = path.join(dir, "icons");
+    mkdirSync(iconsDir, { recursive: true });
+    writeFileSync(path.join(iconsDir, "acme.svg"), TINY_SVG);
+    writeFileSync(path.join(iconsDir, "beta.svg"), TINY_SVG);
+    writeFileSync(
+      path.join(iconsDir, "manifest.json"),
+      JSON.stringify([
+        { id: "acme", name: "Acme Pro", icon: "acme.svg" },
+        { id: "beta", name: "Beta AI", icon: "beta.svg" },
+      ]),
+    );
+    process.env.API_TRACKER_BALANCES_PATH = path.join(dir, "missing.json");
+    process.env.API_TRACKER_ICONS_DIR = iconsDir;
+    const specs = resolveProviderSpecs();
+    assert.deepEqual(
+      specs.slice(0, 2).map((spec) => [spec.id, spec.label, spec.icon]),
+      [
+        ["acme", "Acme Pro", "icons/acme.svg"],
+        ["beta", "Beta AI", "icons/beta.svg"],
+      ],
+    );
+  } finally {
+    if (prevBalances === undefined) delete process.env.API_TRACKER_BALANCES_PATH;
+    else process.env.API_TRACKER_BALANCES_PATH = prevBalances;
+    if (prevIcons === undefined) delete process.env.API_TRACKER_ICONS_DIR;
+    else process.env.API_TRACKER_ICONS_DIR = prevIcons;
     rmSync(dir, { recursive: true, force: true });
   }
 });

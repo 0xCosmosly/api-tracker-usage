@@ -16,34 +16,24 @@ import {
   type UsageScope,
 } from "@getpaseo/plugin/server/usage";
 import { z } from "zod";
-import { ensureProviderIcon, scanResourceProviderIds } from "./icons";
+import {
+  ensureProviderIcon,
+  readProviderIconManifest,
+  resolveAPITrackerIconsDirs,
+  resolvePluginRootDir,
+  scanIconProviderIds,
+} from "./icons";
 
 /** Swift Date JSON encodes seconds since 2001-01-01T00:00:00Z. */
 const APPLE_CFA_EPOCH_OFFSET_SECONDS = 978_307_200;
 const STALE_AFTER_MS = 15 * 60_000;
 const SAFE_KEY_PATTERN = /^[A-Za-z0-9._-]{1,128}$/;
 
-export interface HarnessSyncProviderSpec {
+export interface APITrackerProviderSpec {
   id: string;
   label: string;
   icon: string;
 }
-
-export const HARNESS_SYNC_PROVIDERS: readonly HarnessSyncProviderSpec[] = [
-  { id: "heimdallm", label: "Heimdallm", icon: "icons/heimdallm.svg" },
-  { id: "refuseless", label: "Refuseless", icon: "icons/refuseless.svg" },
-  { id: "vertex", label: "Vertex AI", icon: "icons/vertex.svg" },
-  { id: "fireworks", label: "Fireworks", icon: "icons/fireworks.svg" },
-  { id: "crowbot", label: "Crowbot", icon: "icons/crowbot.svg" },
-  { id: "aistudio", label: "Google AI Studio", icon: "icons/aistudio.svg" },
-  { id: "cerebras", label: "Cerebras", icon: "icons/cerebras.svg" },
-  { id: "lutheos", label: "Lutheos", icon: "icons/lutheos.svg" },
-  { id: "yeta", label: "Yeta", icon: "icons/yeta.svg" },
-  { id: "unaligned", label: "Unaligned", icon: "icons/unaligned.svg" },
-  { id: "venice", label: "Venice", icon: "icons/venice.svg" },
-];
-
-const KNOWN_PROVIDER_IDS = new Set(HARNESS_SYNC_PROVIDERS.map((p) => p.id));
 
 export const inputSchema = z.strictObject({
   filePath: z.string().min(1),
@@ -73,9 +63,9 @@ type BalanceEntry = z.infer<typeof BalanceEntrySchema>;
 const BalancesFileSchema = z.array(BalanceEntrySchema);
 
 export function resolveBalancesFilePath(env: NodeJS.ProcessEnv = process.env): string {
-  const custom = env.HARNESS_SYNC_BALANCES_PATH?.trim();
+  const custom = env.API_TRACKER_BALANCES_PATH?.trim();
   if (custom) return path.resolve(custom);
-  return path.join(os.homedir(), "Library", "Application Support", "HarnessSync", "balances.json");
+  return path.join(os.homedir(), "Library", "Application Support", "APITracker", "balances.json");
 }
 
 function stableAccountKey(providerId: string): string {
@@ -185,7 +175,7 @@ function toUsageAccount(
   return {
     key: stableAccountKey(entry.id),
     ...(label ? { label } : {}),
-    harness: "Harness Sync",
+    harness: "API Tracker",
     provider,
     input: { filePath, providerId: entry.id },
   };
@@ -239,14 +229,28 @@ function defaultLabelForId(id: string): string {
 }
 
 /**
- * Combines built-in Harness Sync provider metadata with any newly added providers found in
- * `balances.json` or Harness Sync's app Resources, ensuring each has a valid local SVG icon.
+ * Builds provider metadata from API Tracker's exported icon manifest and
+ * `balances.json`, falling back to the plugin's bundled icon set so a fresh
+ * install still registers the built-in providers before API Tracker runs.
  */
-export function resolveProviderSpecs(): HarnessSyncProviderSpec[] {
+export function resolveProviderSpecs(): APITrackerProviderSpec[] {
+  const iconDirs = resolveAPITrackerIconsDirs();
+  const manifest = new Map(readProviderIconManifest(iconDirs).map((spec) => [spec.id, spec]));
   const byId = new Map<string, { id: string; label: string }>();
 
-  for (const spec of HARNESS_SYNC_PROVIDERS) {
-    byId.set(spec.id.toLowerCase(), { id: spec.id.toLowerCase(), label: spec.label });
+  for (const spec of manifest.values()) {
+    byId.set(spec.id, { id: spec.id, label: spec.label ?? defaultLabelForId(spec.id) });
+  }
+
+  const pluginRoot = resolvePluginRootDir();
+  const bundledIconsDir = path.join(pluginRoot, "icons");
+  // Bundled icons are only a pre-export fallback; once API Tracker writes its
+  // manifest, stale plugin-local files must not register removed providers.
+  const iconScanDirs = manifest.size > 0 ? iconDirs : [...iconDirs, bundledIconsDir];
+  for (const iconId of scanIconProviderIds(iconScanDirs)) {
+    const lowerId = iconId.toLowerCase();
+    if (!SAFE_PROVIDER_ID.test(lowerId) || byId.has(lowerId)) continue;
+    byId.set(lowerId, { id: lowerId, label: defaultLabelForId(lowerId) });
   }
 
   for (const entry of readBalancesFileSync()) {
@@ -256,27 +260,21 @@ export function resolveProviderSpecs(): HarnessSyncProviderSpec[] {
     const label = entry.name.trim() || defaultLabelForId(lowerId);
     if (!existing) {
       byId.set(lowerId, { id: lowerId, label });
-    } else if (!KNOWN_PROVIDER_IDS.has(lowerId)) {
+    } else if (!manifest.has(lowerId)) {
       existing.label = label;
     }
-  }
-
-  for (const resourceId of scanResourceProviderIds()) {
-    const lowerId = resourceId.toLowerCase();
-    if (!SAFE_PROVIDER_ID.test(lowerId) || byId.has(lowerId)) continue;
-    byId.set(lowerId, { id: lowerId, label: defaultLabelForId(lowerId) });
   }
 
   return [...byId.values()].map((spec) => ({
     id: spec.id,
     label: spec.label,
-    icon: ensureProviderIcon(spec.id),
+    icon: ensureProviderIcon(spec.id, pluginRoot, iconDirs),
   }));
 }
 
 export async function discoverFallback(
   scope: UsageScope,
-  registeredIds: ReadonlySet<string> = KNOWN_PROVIDER_IDS,
+  registeredIds: ReadonlySet<string> = new Set<string>(),
 ): Promise<UsageAccount[]> {
   const filePath = resolveBalancesFilePath();
   let entries: BalanceEntry[] | null;
@@ -305,17 +303,17 @@ export async function fetchUsage(value: unknown): Promise<UsageReport> {
   const { filePath, providerId } = inputSchema.parse(value);
   const entries = await readBalancesFile(filePath);
   if (!entries) {
-    throw new Error(`Couldn't find Harness Sync balances at ${filePath}. Open Harness Sync and wait for a sync.`);
+    throw new Error(`Couldn't find API Tracker balances at ${filePath}. Open API Tracker and wait for a sync.`);
   }
 
   const target = providerId.toLowerCase();
   const entry = entries.find((item) => item.id.toLowerCase() === target && item.disabled !== true);
   if (!entry) {
-    throw new Error(`Harness Sync provider "${providerId}" isn't active in balances.json.`);
+    throw new Error(`API Tracker provider "${providerId}" isn't active in balances.json.`);
   }
 
   if (entry.live !== true && entry.baseline === 0 && entry.remaining === 0) {
-    return unavailable({ kind: "no_quota", detail: "Waiting for first Harness Sync reading" });
+    return unavailable({ kind: "no_quota", detail: "Waiting for first API Tracker reading" });
   }
 
   const tone = balanceToneFromRemaining(entry.remaining);

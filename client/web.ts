@@ -8,6 +8,54 @@ const WHOLE_KEYS = [
   "sidebar-view",
   "usage-summary-lines",
 ];
+const SIDEBAR_VIEW_KEY = "sidebar-view";
+/**
+ * Sidebar filters hide hosts/projects on one computer and must never travel to
+ * another Mac. Only the layout fields of `sidebar-view` are shared.
+ */
+const LOCAL_ONLY_SIDEBAR_VIEW_FIELDS = [
+  "hostFilters",
+  "hostFilter",
+  "projectFilters",
+  "labelFilter",
+] as const;
+
+type JsonObject = Record<string, unknown>;
+
+function asObject(value: unknown): JsonObject | null {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as JsonObject) : null;
+}
+
+/** Copy of `sidebar-view` without per-computer filters, safe to upload. */
+export function stripSidebarViewFilters(value: unknown): unknown {
+  const record = asObject(value);
+  const state = asObject(record?.state);
+  if (!record || !state) return value;
+  const nextState: JsonObject = { ...state };
+  for (const key of LOCAL_ONLY_SIDEBAR_VIEW_FIELDS) delete nextState[key];
+  return { ...record, state: nextState };
+}
+
+/**
+ * Applies incoming sidebar layout fields onto the local `sidebar-view`, while
+ * keeping the local filters untouched.
+ */
+export function mergeSidebarView(current: unknown, incoming: unknown): unknown {
+  const incomingRecord = asObject(incoming);
+  const incomingState = asObject(incomingRecord?.state);
+  if (!incomingRecord || !incomingState) return stripSidebarViewFilters(incoming);
+  const currentRecord = asObject(current);
+  const currentState = asObject(currentRecord?.state) ?? {};
+  const mergedState: JsonObject = { ...currentState };
+  for (const [key, fieldValue] of Object.entries(incomingState)) {
+    if ((LOCAL_ONLY_SIDEBAR_VIEW_FIELDS as readonly string[]).includes(key)) continue;
+    mergedState[key] = fieldValue;
+  }
+  for (const key of LOCAL_ONLY_SIDEBAR_VIEW_FIELDS) {
+    if (key in currentState) mergedState[key] = currentState[key];
+  }
+  return { ...(currentRecord ?? {}), ...incomingRecord, state: mergedState };
+}
 /** App settings: only the sidebar fields are shared, not theme, fonts, etc. */
 const APP_SETTINGS_KEY = "@paseo:app-settings";
 const isSidebarSetting = (field: string) => field.startsWith("sidebar") || field === "usage";
@@ -34,7 +82,7 @@ type Win = {
   removeEventListener?: (t: string, f: () => void) => void;
   location?: { reload(): void };
   performance?: { timeOrigin?: number };
-  __harnessSyncSidebarOwner?: symbol;
+  __apiTrackerSidebarOwner?: symbol;
 };
 
 function storage(): Storage | null {
@@ -68,7 +116,8 @@ export function readSnapshot(): Record<string, unknown> | null {
   const data: Record<string, unknown> = {};
   for (const key of WHOLE_KEYS) {
     const value = parse(s.getItem(key));
-    if (value !== undefined) data[key] = value;
+    if (value === undefined) continue;
+    data[key] = key === SIDEBAR_VIEW_KEY ? stripSidebarViewFilters(value) : value;
   }
   const settings = parse(s.getItem(APP_SETTINGS_KEY));
   if (settings && typeof settings === "object" && !Array.isArray(settings)) {
@@ -83,7 +132,11 @@ export function applySnapshot(data: Record<string, unknown>): void {
   const s = storage();
   if (!s) return;
   for (const key of WHOLE_KEYS) {
-    if (key in data) s.setItem(key, JSON.stringify(data[key]));
+    if (!(key in data)) continue;
+    const value = key === SIDEBAR_VIEW_KEY
+      ? mergeSidebarView(parse(s.getItem(key)), data[key])
+      : data[key];
+    s.setItem(key, JSON.stringify(value));
   }
   const incoming = data[APP_SETTINGS_KEY];
   if (incoming && typeof incoming === "object" && !Array.isArray(incoming)) {
@@ -93,7 +146,7 @@ export function applySnapshot(data: Record<string, unknown>): void {
   }
 }
 
-const META_KEY = "harness-sync:sidebar-sync";
+const META_KEY = "api-tracker:sidebar-sync";
 export type SyncMeta = { lastSeen: number; lastHash: string | null; normalizeNext?: boolean; appliedAt?: number };
 
 export function readMeta(): SyncMeta | null {
@@ -135,17 +188,17 @@ export function stopInputTracking(): void {
 
 export function claimSidebarSyncOwner(): symbol | null {
   const w = appWindow();
-  if (w.__harnessSyncSidebarOwner) return null;
-  const token = Symbol("harness-sync-sidebar-owner");
-  w.__harnessSyncSidebarOwner = token;
+  if (w.__apiTrackerSidebarOwner) return null;
+  const token = Symbol("api-tracker-sidebar-owner");
+  w.__apiTrackerSidebarOwner = token;
   return token;
 }
 
 export function releaseSidebarSyncOwner(token: symbol | null): void {
   if (!token) return;
   const w = appWindow();
-  if (w.__harnessSyncSidebarOwner === token) {
-    delete w.__harnessSyncSidebarOwner;
+  if (w.__apiTrackerSidebarOwner === token) {
+    delete w.__apiTrackerSidebarOwner;
   }
 }
 

@@ -5,21 +5,33 @@ import type { RpcInput } from "@getpaseo/plugin";
 import { sidebarStateSchema, type SidebarState, type putSidebarStateRpc } from "../shared/sidebar-sync";
 
 /**
- * Lives inside the plugin folder so Harness Sync's Paseo sync (which syncs
- * ~/.paseo/plugins) carries it to the other Mac with no extra setup.
+ * Harness Sync owns syncing this file between Macs as part of its Paseo
+ * folder sync (`~/.paseo/sidebar-sync.json`), independent of plugin folders.
  */
 export function sidebarStatePath(): string {
   const home = process.env.PASEO_HOME || path.join(os.homedir(), ".paseo");
-  return path.join(home, "plugins", "harness-sync-usage", "sync-state", "sidebar.json");
+  return path.join(home, "sidebar-sync.json");
 }
 
-export async function readSidebarState(): Promise<SidebarState | null> {
+/** Pre-0.2 installed builds kept the snapshot inside the plugin folder. */
+function legacySidebarStatePath(): string {
+  const home = process.env.PASEO_HOME || path.join(os.homedir(), ".paseo");
+  return path.join(home, "plugins", "api-tracker-usage", "sync-state", "sidebar.json");
+}
+
+async function readSidebarStateFile(file: string): Promise<SidebarState | null> {
   try {
-    const parsed = sidebarStateSchema.safeParse(JSON.parse(await readFile(sidebarStatePath(), "utf8")));
+    const parsed = sidebarStateSchema.safeParse(JSON.parse(await readFile(file, "utf8")));
     return parsed.success ? parsed.data : null;
   } catch {
     return null;
   }
+}
+
+export async function readSidebarState(): Promise<SidebarState | null> {
+  const current = await readSidebarStateFile(sidebarStatePath());
+  if (current) return current;
+  return readSidebarStateFile(legacySidebarStatePath());
 }
 
 export async function getSidebarState() {

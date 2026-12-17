@@ -1,12 +1,20 @@
 # Changelog
 
-All notable changes to **Harness Sync Usage** are documented in this file.
+All notable changes to **API Tracker Usage** are documented in this file.
+
+## [0.2.0] - 2026-12-17
+
+### Changed
+- **Renamed to API Tracker Usage:** The plugin now belongs to the new API Tracker app, with plugin ID `api-tracker-usage` and display name **API Tracker Usage**.
+- **New app data paths:** Reads `~/Library/Application Support/APITracker/balances.json` and `icons/` (overrides `API_TRACKER_BALANCES_PATH` and `API_TRACKER_ICONS_DIR`).
+- **New source IDs:** Usage sources are now `api-tracker-<provider>` plus a fallback `api-tracker` source; sidebar sync metadata uses `api-tracker:sidebar-sync`.
+- **Sidebar transport:** Harness Sync still carries `~/.paseo/sidebar-sync.json` across Macs as part of its Paseo folder sync.
 
 ## [0.1.0] - 2026-12-15
 
 ### Added
-- **Live provider usage sources:** Reads `balances.json` from Harness Sync to show remaining USD credits, tokens/day burn rate, and runway windows in Paseo.
-- **Automatic provider & icon discovery:** Discovers new Harness Sync providers from `balances.json` and app resources, converting `*-mask.png` masks into clean SVG icons.
+- **Live provider usage sources:** Reads `balances.json` from API Tracker to show remaining USD credits, tokens/day burn rate, and runway windows in Paseo.
+- **Automatic provider & icon discovery:** Discovers new API Tracker providers from `balances.json` and app resources, converting `*-mask.png` masks into clean SVG icons.
 - **Cross-Mac sidebar sync:** Syncs Paseo sidebar order, collapsed sections, view mode, and pinned usage lines through `sync-state/sidebar.json`.
 - **Automated test suite:** Added unit tests for balance parsing, icon mask conversion, atomic sidebar sync writes, and reload safety.
 
