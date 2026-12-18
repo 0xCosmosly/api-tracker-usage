@@ -1,25 +1,68 @@
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { findSvgIconProblem } from "@getpaseo/plugin";
 
 export const SAFE_PROVIDER_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
+const PLUGIN_ID = "api-tracker-usage";
 
 export interface ProviderIconSpec {
   id: string;
   label?: string;
 }
 
-export function resolvePluginRootDir(): string {
-  // server/icons.ts sits directly under <pluginRoot>/server/
-  // The plugin runtime may load this module bundled, where import.meta.dirname is undefined.
+/**
+ * Local directory installations live outside `~/.paseo/plugins`, so the
+ * fallback path must come from Paseo's config instead of assuming a managed
+ * install. Paseo validates usage-source icons against that configured source
+ * directory, so copying icons anywhere else makes plugin startup fail.
+ */
+export function resolveConfiguredPluginRootDir(home: string): string | null {
+  try {
+    const raw = readFileSync(path.join(home, "config.json"), "utf8");
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== "object" || !("plugins" in parsed)) return null;
+    const plugins = (parsed as { plugins?: unknown }).plugins;
+    if (!plugins || typeof plugins !== "object") return null;
+    for (const entry of Object.values(plugins as Record<string, unknown>)) {
+      if (!entry || typeof entry !== "object") continue;
+      const candidate = (entry as { path?: unknown }).path;
+      if (typeof candidate !== "string" || !candidate.trim()) continue;
+      let resolved: string;
+      try {
+        resolved = realpathSync.native(path.resolve(candidate));
+      } catch {
+        continue;
+      }
+      try {
+        const manifest = JSON.parse(readFileSync(path.join(resolved, "paseo-plugin.json"), "utf8")) as unknown;
+        if (manifest && typeof manifest === "object" && (manifest as { id?: unknown }).id === PLUGIN_ID) {
+          return resolved;
+        }
+      } catch {
+        continue;
+      }
+    }
+  } catch {
+    // Fall through to the managed-install location.
+  }
+  return null;
+}
+
+export function resolvePluginRootDir(
+  env: NodeJS.ProcessEnv = process.env,
+  moduleDir: string | undefined = import.meta.dirname,
+): string {
+  // server/icons.ts sits directly under <pluginRoot>/server/.
+  // The plugin runtime loads the bundled server inside plugin-process, where
+  // import.meta.dirname is unavailable, so resolve the directory via config.
   const here =
-    import.meta.dirname ??
+    moduleDir ??
     (import.meta.url?.startsWith("file:") ? path.dirname(fileURLToPath(import.meta.url)) : undefined);
   if (here && path.basename(here) === "server") return path.resolve(here, "..");
-  const home = process.env.PASEO_HOME || path.join(os.homedir(), ".paseo");
-  return path.join(home, "plugins", "api-tracker-usage");
+  const home = env.PASEO_HOME || path.join(os.homedir(), ".paseo");
+  return resolveConfiguredPluginRootDir(home) ?? path.join(home, "plugins", PLUGIN_ID);
 }
 
 /**

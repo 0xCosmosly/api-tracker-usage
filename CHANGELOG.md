@@ -4,6 +4,9 @@ All notable changes to **API Tracker Usage** are documented in this file.
 
 ## [0.2.0] - 2026-12-17
 
+### Fixed
+- **Local directory installs:** Resolve the plugin folder from Paseo's config when running bundled, so API Tracker's exported provider icons are copied to the configured plugin directory and Paseo startup validation succeeds.
+
 ### Changed
 - **Renamed to API Tracker Usage:** The plugin now belongs to the new API Tracker app, with plugin ID `api-tracker-usage` and display name **API Tracker Usage**.
 - **New app data paths:** Reads `~/Library/Application Support/APITracker/balances.json` and `icons/` (overrides `API_TRACKER_BALANCES_PATH` and `API_TRACKER_ICONS_DIR`).

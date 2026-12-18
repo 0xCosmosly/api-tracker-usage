@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -9,6 +9,7 @@ import { applySnapshot, readSnapshot, stable } from "../client/web";
 import {
   ensureProviderIcon,
   readProviderIconManifest,
+  resolveConfiguredPluginRootDir,
   scanIconProviderIds,
 } from "../server/icons";
 import { getSidebarState, putSidebarState } from "../server/sidebar-sync";
@@ -153,6 +154,25 @@ test("icons consume API Tracker's exported SVG manifest and copy icons into the 
     assert.equal(ensureProviderIcon("missing", pluginRoot, [dir]), "icon.svg");
   } finally {
     rmSync(dir, { recursive: true, force: true });
+    rmSync(pluginRoot, { recursive: true, force: true });
+  }
+});
+
+test("bundled plugin resolves local directory root from Paseo config", () => {
+  const home = makeTempDir("hsu-plugin-home-");
+  const pluginRoot = makeTempDir("hsu-local-plugin-");
+  try {
+    writeFileSync(
+      path.join(pluginRoot, "paseo-plugin.json"),
+      JSON.stringify({ id: "api-tracker-usage", requirements: { paseo: ">=0.21.3" } }),
+    );
+    writeFileSync(
+      path.join(home, "config.json"),
+      JSON.stringify({ plugins: { "api-tracker-usage": { path: pluginRoot, enabled: true } } }),
+    );
+    assert.equal(resolveConfiguredPluginRootDir(home), realpathSync.native(pluginRoot));
+  } finally {
+    rmSync(home, { recursive: true, force: true });
     rmSync(pluginRoot, { recursive: true, force: true });
   }
 });
