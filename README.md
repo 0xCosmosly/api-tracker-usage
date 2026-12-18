@@ -6,7 +6,7 @@ Paseo plugin for macOS that shows live AI credit balances, burn rate, and runway
 
 - **Live Paseo usage cards:** Displays remaining USD credits, daily token burn rate, and runway for every active [API Tracker](https://github.com/0xCosmosly/api-tracker) provider.
 - **Automatic provider discovery:** Picks up new providers from API Tracker's exported provider manifest and copies the ready-to-use SVG icons it writes alongside `balances.json`.
-- **Cross-Mac sidebar sync:** Keeps Paseo project order, collapsed sections, view filters, and pinned usage lines in sync across Macs via iCloud; Harness Sync owns syncing `~/.paseo/sidebar-sync.json`.
+- **Cross-Mac sidebar sync:** Keeps Paseo project order, collapsed sections, view filters, and pinned usage lines in sync across Macs through `~/.paseo/sidebar-sync.json`; Harness Sync carries that file through iCloud.
 - **Zero extra API keys:** Reads API Tracker's local `balances.json` file directly with no extra accounts or network requests.
 
 ## Who it's for
@@ -25,7 +25,7 @@ paseo plugin add git:0xCosmosly/api-tracker-usage
 
 1. Keep **API Tracker** running so it updates your local `balances.json`.
 2. Enable plugins in Paseo and install this plugin.
-3. Open Paseo's **Usage** view to inspect or pin balances, burn rate, and runway for `omp`, `opencode`, and `pi` sessions.
+3. Open Paseo's **Usage** view to see remaining balances, burn rate, and runway for `omp`, `opencode`, and `pi` sessions. You can pin a balance to the sidebar.
 
 ## Requirements
 

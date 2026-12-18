@@ -2,7 +2,7 @@
 
 All notable changes to **API Tracker Usage** are documented in this file.
 
-## [0.2.0] - 2026-12-17
+## [0.2.0] - 2026-12-18
 
 ### Fixed
 - **Duplicate burn-rate line:** Removed the redundant bold tokens/day balance line; burn rate remains in the details row.

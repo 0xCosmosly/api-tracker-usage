@@ -363,7 +363,7 @@ test("client sidebar snapshots keep per-computer filters local", () => {
           workspaceSort: "manual",
           groupMode: "project",
           hostFilters: ["srv_main"],
-          projectFilters: ["host:srv_main:/Users/ray/App"],
+          projectFilters: ["host:srv_main:/Users/example/App"],
           labelFilter: { labels: ["urgent"] },
         },
         version: 8,
@@ -391,7 +391,7 @@ test("client sidebar snapshots keep per-computer filters local", () => {
     assert.equal(merged.state.groupMode, "status");
     assert.equal(merged.state.workspaceSort, "lastPrompt");
     assert.deepEqual(merged.state.hostFilters, ["srv_main"]);
-    assert.deepEqual(merged.state.projectFilters, ["host:srv_main:/Users/ray/App"]);
+    assert.deepEqual(merged.state.projectFilters, ["host:srv_main:/Users/example/App"]);
     assert.deepEqual(merged.state.labelFilter, { labels: ["urgent"] });
   } finally {
     if (origLocalStorage === undefined) delete g.localStorage; else g.localStorage = origLocalStorage;
