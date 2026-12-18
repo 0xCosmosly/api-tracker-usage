@@ -125,6 +125,11 @@ function formatTokensPerDay(count: number): string {
   return Math.round(count).toLocaleString("en-US");
 }
 
+function roundUsd(value: number): number {
+  const rounded = Math.round((value + Number.EPSILON) * 100) / 100;
+  return Object.is(rounded, -0) ? 0 : rounded;
+}
+
 function formatRunway(entry: BalanceEntry): string | null {
   if (typeof entry.runwayHours === "number" && Number.isFinite(entry.runwayHours) && entry.runwayHours >= 0) {
     if (entry.runwayHours < 1) {
@@ -367,14 +372,15 @@ export async function fetchUsage(value: unknown): Promise<UsageReport> {
   }
 
   // Burn rate and runway stay as text details; burn rate doesn't need a
-  // second bold balance row. Percentages are reported as a balance instead of
-  // a window so Paseo shows the percentage without a progress bar.
+  // second bold balance row. The percentage is a balance with a used/limit so
+  // Paseo draws its bar inside the usage card but not in the sidebar preview,
+  // which only renders meters for windows.
   const balances: UsageBalance[] = [
     {
       id: "credits",
       label: "Remaining",
       shortLabel: "",
-      remaining: entry.remaining,
+      remaining: roundUsd(entry.remaining),
       unit: "usd",
       tone,
     },
@@ -388,7 +394,8 @@ export async function fetchUsage(value: unknown): Promise<UsageReport> {
       id: "remaining_pct",
       label: "Remaining %",
       shortLabel: "%",
-      remaining: remainingPct,
+      used: remainingPct,
+      limit: 100,
       unit: "credits",
       tone: runwayLow ? "warning" : toneFromUsedPct(rawUsedPct),
     });

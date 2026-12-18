@@ -85,7 +85,8 @@ test("usage discovery and fetchUsage read balances, burn rate, runway, and clear
     assert.equal(report.windows.length, 0);
     assert.equal(report.balances?.[0]?.remaining, 62.5);
     assert.equal(report.balances?.find((b) => b.id === "burn_rate"), undefined);
-    assert.equal(report.balances?.find((b) => b.id === "remaining_pct")?.remaining, 63);
+    assert.equal(report.balances?.find((b) => b.id === "remaining_pct")?.used, 63);
+    assert.equal(report.balances?.find((b) => b.id === "remaining_pct")?.limit, 100);
     assert.equal(report.details?.find((d) => d.id === "burn_rate")?.value, "2.5M tokens/day");
     assert.equal(report.details?.find((d) => d.id === "runway")?.value, "5 days");
 
@@ -96,6 +97,24 @@ test("usage discovery and fetchUsage read balances, burn rate, runway, and clear
       () => fetchUsage({ filePath: balancesPath, providerId: "disabledone" }),
       /isn't active in balances\.json/,
     );
+
+    // Cents are rounded to two decimals, even below one dollar.
+    writeFileSync(
+      balancesPath,
+      JSON.stringify([
+        {
+          id: "refuseless",
+          name: "Refuseless",
+          baseline: 5.08,
+          remaining: 0.327508,
+          updated: nowSec,
+          live: true,
+        },
+      ]),
+    );
+    const cents = await fetchUsage({ filePath: balancesPath, providerId: "refuseless" });
+    assert.equal(cents.status, "available");
+    assert.equal(cents.balances?.[0]?.remaining, 0.33);
 
     // Case-insensitive providerId lookup, runwayHours >= 24 without runwayDays, and negative remaining clamp
     writeFileSync(
@@ -116,7 +135,8 @@ test("usage discovery and fetchUsage read balances, burn rate, runway, and clear
     const overdrawn = await fetchUsage({ filePath: balancesPath, providerId: "refuseless" });
     assert.equal(overdrawn.status, "available");
     assert.equal(overdrawn.windows.length, 0);
-    assert.equal(overdrawn.balances?.find((b) => b.id === "remaining_pct")?.remaining, 0);
+    assert.equal(overdrawn.balances?.find((b) => b.id === "remaining_pct")?.used, 0);
+    assert.equal(overdrawn.balances?.find((b) => b.id === "remaining_pct")?.limit, 100);
     assert.equal(overdrawn.details?.find((d) => d.id === "runway")?.value, "2 days");
     assert.equal(overdrawn.details?.find((d) => d.id === "runway")?.tone, undefined);
 
