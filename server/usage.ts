@@ -10,7 +10,6 @@ import {
   usedPctOf,
   type UsageAccount,
   type UsageBalance,
-  type UsageWindow,
   type UsageDetail,
   type UsageReport,
   type UsageScope,
@@ -367,9 +366,9 @@ export async function fetchUsage(value: unknown): Promise<UsageReport> {
     });
   }
 
-  // Paseo renders `details` only as text inside the Usage Details card; they never appear on
-  // cards' summaries or the sidebar. Report burn rate and runway as a balance and a window too,
-  // so they show alongside the credit balance and can be pinned.
+  // Burn rate and runway stay as text details; burn rate doesn't need a
+  // second bold balance row. Percentages are reported as a balance instead of
+  // a window so Paseo shows the percentage without a progress bar.
   const balances: UsageBalance[] = [
     {
       id: "credits",
@@ -380,39 +379,25 @@ export async function fetchUsage(value: unknown): Promise<UsageReport> {
       tone,
     },
   ];
-  if (typeof entry.tokensPerDay === "number" && Number.isFinite(entry.tokensPerDay) && entry.tokensPerDay >= 0) {
+  const cycleTotal =
+    typeof entry.cycleBaseline === "number" && entry.cycleBaseline > 0 ? entry.cycleBaseline : entry.baseline;
+  const rawUsedPct = cycleTotal > 0 ? usedPctOf(Math.max(0, cycleTotal - entry.remaining), cycleTotal) : null;
+  const remainingPct = rawUsedPct === null ? null : Math.round(Math.max(0, 100 - Math.min(100, rawUsedPct)));
+  if (remainingPct !== null) {
     balances.push({
-      id: "burn_rate",
-      label: "Burn rate (tokens/day)",
-      shortLabel: "/day",
-      remaining: Math.round(entry.tokensPerDay),
-      unit: "tokens",
-    });
-  }
-
-  const windows: UsageWindow[] = [];
-  if (runwayHours !== null) {
-    const cycleTotal =
-      typeof entry.cycleBaseline === "number" && entry.cycleBaseline > 0 ? entry.cycleBaseline : entry.baseline;
-    const rawUsedPct = cycleTotal > 0 ? usedPctOf(Math.max(0, cycleTotal - entry.remaining), cycleTotal) : null;
-    const usedPct = rawUsedPct === null ? null : Math.min(100, rawUsedPct);
-    const from = observedAtDate?.getTime() ?? Date.now();
-    windows.push({
-      id: "runway",
-      label: `Runway · ${runwayValue}`,
-      shortLabel: "run",
-      summary: true,
-      usedPct,
-      remainingPct: usedPct === null ? null : Math.max(0, 100 - usedPct),
-      runsOutAt: new Date(from + runwayHours * 3_600_000).toISOString(),
-      tone: runwayLow ? "warning" : toneFromUsedPct(usedPct),
+      id: "remaining_pct",
+      label: "Remaining %",
+      shortLabel: "%",
+      remaining: remainingPct,
+      unit: "credits",
+      tone: runwayLow ? "warning" : toneFromUsedPct(rawUsedPct),
     });
   }
 
   return {
     status: "available",
     ...(observedAtDate ? { observedAt: observedAtDate.toISOString() } : {}),
-    windows,
+    windows: [],
     balances,
     details,
   };

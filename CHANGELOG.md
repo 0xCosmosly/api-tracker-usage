@@ -5,6 +5,8 @@ All notable changes to **API Tracker Usage** are documented in this file.
 ## [0.2.0] - 2026-12-17
 
 ### Fixed
+- **Duplicate burn-rate line:** Removed the redundant bold tokens/day balance line; burn rate remains in the details row.
+- **Sidebar percentage preview:** Runway percentage is reported as a plain percentage balance instead of a window, so sidebar previews show the percentage without a progress bar.
 - **Local directory installs:** Resolve the plugin folder from Paseo's config when running bundled, so API Tracker's exported provider icons are copied to the configured plugin directory and Paseo startup validation succeeds.
 
 ### Changed

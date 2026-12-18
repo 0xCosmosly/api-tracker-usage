@@ -82,8 +82,10 @@ test("usage discovery and fetchUsage read balances, burn rate, runway, and clear
 
     const report = await fetchUsage({ filePath: balancesPath, providerId: "refuseless" });
     assert.equal(report.status, "available");
+    assert.equal(report.windows.length, 0);
     assert.equal(report.balances?.[0]?.remaining, 62.5);
-    assert.equal(report.balances?.[1]?.remaining, 2_500_000);
+    assert.equal(report.balances?.find((b) => b.id === "burn_rate"), undefined);
+    assert.equal(report.balances?.find((b) => b.id === "remaining_pct")?.remaining, 63);
     assert.equal(report.details?.find((d) => d.id === "burn_rate")?.value, "2.5M tokens/day");
     assert.equal(report.details?.find((d) => d.id === "runway")?.value, "5 days");
 
@@ -113,8 +115,8 @@ test("usage discovery and fetchUsage read balances, burn rate, runway, and clear
     );
     const overdrawn = await fetchUsage({ filePath: balancesPath, providerId: "refuseless" });
     assert.equal(overdrawn.status, "available");
-    assert.equal(overdrawn.windows[0]?.usedPct, 100);
-    assert.equal(overdrawn.windows[0]?.remainingPct, 0);
+    assert.equal(overdrawn.windows.length, 0);
+    assert.equal(overdrawn.balances?.find((b) => b.id === "remaining_pct")?.remaining, 0);
     assert.equal(overdrawn.details?.find((d) => d.id === "runway")?.value, "2 days");
     assert.equal(overdrawn.details?.find((d) => d.id === "runway")?.tone, undefined);
 
