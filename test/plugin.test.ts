@@ -83,10 +83,13 @@ test("usage discovery and fetchUsage read balances, burn rate, runway, and clear
     const report = await fetchUsage({ filePath: balancesPath, providerId: "refuseless" });
     assert.equal(report.status, "available");
     assert.equal(report.windows.length, 0);
+    assert.equal(report.balances?.length, 1);
+    assert.equal(report.balances?.[0]?.id, "credits");
     assert.equal(report.balances?.[0]?.remaining, 62.5);
+    assert.equal(report.balances?.[0]?.used, 62.5);
+    assert.equal(report.balances?.[0]?.limit, 100);
     assert.equal(report.balances?.find((b) => b.id === "burn_rate"), undefined);
-    assert.equal(report.balances?.find((b) => b.id === "remaining_pct")?.used, 63);
-    assert.equal(report.balances?.find((b) => b.id === "remaining_pct")?.limit, 100);
+    assert.equal(report.balances?.find((b) => b.id === "remaining_pct"), undefined);
     assert.equal(report.details?.find((d) => d.id === "burn_rate")?.value, "2.5M tokens/day");
     assert.equal(report.details?.find((d) => d.id === "runway")?.value, "5 days");
 
@@ -115,6 +118,8 @@ test("usage discovery and fetchUsage read balances, burn rate, runway, and clear
     const cents = await fetchUsage({ filePath: balancesPath, providerId: "refuseless" });
     assert.equal(cents.status, "available");
     assert.equal(cents.balances?.[0]?.remaining, 0.33);
+    assert.equal(cents.balances?.[0]?.used, 0.33);
+    assert.equal(cents.balances?.[0]?.limit, 5.08);
 
     // Case-insensitive providerId lookup, runwayHours >= 24 without runwayDays, and negative remaining clamp
     writeFileSync(
@@ -135,8 +140,10 @@ test("usage discovery and fetchUsage read balances, burn rate, runway, and clear
     const overdrawn = await fetchUsage({ filePath: balancesPath, providerId: "refuseless" });
     assert.equal(overdrawn.status, "available");
     assert.equal(overdrawn.windows.length, 0);
-    assert.equal(overdrawn.balances?.find((b) => b.id === "remaining_pct")?.used, 0);
-    assert.equal(overdrawn.balances?.find((b) => b.id === "remaining_pct")?.limit, 100);
+    assert.equal(overdrawn.balances?.length, 1);
+    assert.equal(overdrawn.balances?.[0]?.remaining, -10);
+    assert.equal(overdrawn.balances?.[0]?.used, -10);
+    assert.equal(overdrawn.balances?.[0]?.limit, 100);
     assert.equal(overdrawn.details?.find((d) => d.id === "runway")?.value, "2 days");
     assert.equal(overdrawn.details?.find((d) => d.id === "runway")?.tone, undefined);
 

@@ -372,34 +372,25 @@ export async function fetchUsage(value: unknown): Promise<UsageReport> {
   }
 
   // Burn rate and runway stay as text details; burn rate doesn't need a
-  // second bold balance row. The percentage is a balance with a used/limit so
-  // Paseo draws its bar inside the usage card but not in the sidebar preview,
-  // which only renders meters for windows.
-  const balances: UsageBalance[] = [
-    {
-      id: "credits",
-      label: "Remaining",
-      shortLabel: "",
-      remaining: roundUsd(entry.remaining),
-      unit: "usd",
-      tone,
-    },
-  ];
+  // second bold balance row. Remaining credits are one balance with a
+  // used/limit so Paseo shows "$remaining / $total" with a bar filled to the
+  // remaining percentage inside the usage card, but no bar in the sidebar
+  // preview (which only renders meters for windows).
+  const remainingUsd = roundUsd(entry.remaining);
   const cycleTotal =
     typeof entry.cycleBaseline === "number" && entry.cycleBaseline > 0 ? entry.cycleBaseline : entry.baseline;
+  const cycleTotalUsd = roundUsd(cycleTotal);
   const rawUsedPct = cycleTotal > 0 ? usedPctOf(Math.max(0, cycleTotal - entry.remaining), cycleTotal) : null;
-  const remainingPct = rawUsedPct === null ? null : Math.round(Math.max(0, 100 - Math.min(100, rawUsedPct)));
-  if (remainingPct !== null) {
-    balances.push({
-      id: "remaining_pct",
-      label: "Remaining %",
-      shortLabel: "%",
-      used: remainingPct,
-      limit: 100,
-      unit: "credits",
-      tone: runwayLow ? "warning" : toneFromUsedPct(rawUsedPct),
-    });
-  }
+  const credits: UsageBalance = {
+    id: "credits",
+    label: "Remaining",
+    shortLabel: "",
+    remaining: remainingUsd,
+    ...(cycleTotalUsd > 0 ? { used: remainingUsd, limit: cycleTotalUsd } : {}),
+    unit: "usd",
+    tone: runwayLow ? "warning" : rawUsedPct === null ? tone : toneFromUsedPct(rawUsedPct),
+  };
+  const balances: UsageBalance[] = [credits];
 
   return {
     status: "available",

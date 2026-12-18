@@ -6,7 +6,7 @@ All notable changes to **API Tracker Usage** are documented in this file.
 
 ### Fixed
 - **Duplicate burn-rate line:** Removed the redundant bold tokens/day balance line; burn rate remains in the details row.
-- **Runway bar and sidebar preview:** Kept the progress bar inside the usage card by reporting remaining percentage as a used/limit balance, which Paseo doesn't render as a bar in the sidebar preview.
+- **Single remaining balance:** Combined remaining credits and percentage into one `$remaining / $total` balance; its progress bar is filled to the remaining percentage inside the usage card, with no bar in the sidebar preview.
 - **Credit rounding:** USD balances round to two decimals, including amounts under one dollar.
 - **Local directory installs:** Resolve the plugin folder from Paseo's config when running bundled, so API Tracker's exported provider icons are copied to the configured plugin directory and Paseo startup validation succeeds.
 
