@@ -224,6 +224,26 @@ export function readBalancesFileSync(filePath = resolveBalancesFilePath()): Bala
   }
 }
 
+/**
+ * USD remaining/total pairs that Paseo renders as combined balances. The
+ * sidebar preview simplifies these back to the dollar amount remaining.
+ */
+export function readSidebarPreviewPairs(
+  filePath = resolveBalancesFilePath(),
+): { remaining: number; total: number }[] {
+  const unique = new Map<string, { remaining: number; total: number }>();
+  for (const entry of readBalancesFileSync(filePath)) {
+    if (entry.disabled === true) continue;
+    const cycleTotal =
+      typeof entry.cycleBaseline === "number" && entry.cycleBaseline > 0 ? entry.cycleBaseline : entry.baseline;
+    const total = roundUsd(cycleTotal);
+    if (!(total > 0)) continue;
+    const remaining = roundUsd(entry.remaining);
+    unique.set(`${remaining}|${total}`, { remaining, total });
+  }
+  return [...unique.values()];
+}
+
 function defaultLabelForId(id: string): string {
   return id
     .split(/[-_]+/)

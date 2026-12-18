@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import type { PluginClientContext } from "@getpaseo/plugin/client";
+import { simplifySidebarUsageValue } from "../client/sidebar-preview";
 import { startSidebarSync } from "../client/sidebar-sync";
 import { applySnapshot, readSnapshot, stable } from "../client/web";
 import {
@@ -13,7 +14,13 @@ import {
   scanIconProviderIds,
 } from "../server/icons";
 import { getSidebarState, putSidebarState } from "../server/sidebar-sync";
-import { discoverFallback, discoverProvider, fetchUsage, resolveProviderSpecs } from "../server/usage";
+import {
+  discoverFallback,
+  discoverProvider,
+  fetchUsage,
+  readSidebarPreviewPairs,
+  resolveProviderSpecs,
+} from "../server/usage";
 import { getSidebarStateRpc, putSidebarStateRpc } from "../shared/sidebar-sync";
 
 function makeTempDir(prefix: string): string {
@@ -157,6 +164,39 @@ test("usage discovery and fetchUsage read balances, burn rate, runway, and clear
     else process.env.API_TRACKER_BALANCES_PATH = prevBalances;
     if (prevIcons === undefined) delete process.env.API_TRACKER_ICONS_DIR;
     else process.env.API_TRACKER_ICONS_DIR = prevIcons;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("sidebar preview simplifies API Tracker combined dollar balance to remaining amount", () => {
+  const pairs = [
+    { remaining: 0.33, total: 5.08 },
+    { remaining: 2.74, total: 5 },
+  ];
+  assert.equal(simplifySidebarUsageValue("$0.33/$5.08", pairs), "$0.33");
+  assert.equal(simplifySidebarUsageValue(" $2.74 / $5.00 ", pairs), " $2.74 ");
+  assert.equal(simplifySidebarUsageValue("$1.00/$5.08", pairs), "$1.00/$5.08");
+  assert.equal(simplifySidebarUsageValue("$0.33/$6.00", pairs), "$0.33/$6.00");
+  assert.equal(simplifySidebarUsageValue("58%", pairs), "58%");
+});
+
+test("readSidebarPreviewPairs uses rounded cycle baselines and skips disabled entries", () => {
+  const dir = makeTempDir("hsu-sidebar-pairs-");
+  const balancesPath = path.join(dir, "balances.json");
+  try {
+    writeFileSync(
+      balancesPath,
+      JSON.stringify([
+        { id: "a", name: "A", baseline: 5.08, remaining: 0.327508 },
+        { id: "b", name: "B", baseline: 100, cycleBaseline: 50, remaining: 25 },
+        { id: "c", name: "C", baseline: 10, remaining: 5, disabled: true },
+      ]),
+    );
+    assert.deepEqual(readSidebarPreviewPairs(balancesPath), [
+      { remaining: 0.33, total: 5.08 },
+      { remaining: 25, total: 50 },
+    ]);
+  } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });

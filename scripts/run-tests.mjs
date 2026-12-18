@@ -28,11 +28,13 @@ try {
 
   const tscBin = path.join(root, "node_modules", ".bin", "tsc");
   const files = [
+    "client/sidebar-preview.ts",
     "client/sidebar-sync.ts",
     "client/web.ts",
     "server/icons.ts",
     "server/sidebar-sync.ts",
     "server/usage.ts",
+    "shared/sidebar-preview.ts",
     "shared/sidebar-sync.ts",
     "test/plugin.test.ts",
   ];
