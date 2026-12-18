@@ -4,7 +4,6 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import type { PluginClientContext } from "@getpaseo/plugin/client";
-import { simplifySidebarUsageValue } from "../client/sidebar-preview";
 import { startSidebarSync } from "../client/sidebar-sync";
 import { applySnapshot, readSnapshot, stable } from "../client/web";
 import {
@@ -18,7 +17,6 @@ import {
   discoverFallback,
   discoverProvider,
   fetchUsage,
-  readSidebarPreviewPairs,
   resolveProviderSpecs,
 } from "../server/usage";
 import { getSidebarStateRpc, putSidebarStateRpc } from "../shared/sidebar-sync";
@@ -93,8 +91,8 @@ test("usage discovery and fetchUsage read balances, burn rate, runway, and clear
     assert.equal(report.balances?.length, 1);
     assert.equal(report.balances?.[0]?.id, "credits");
     assert.equal(report.balances?.[0]?.remaining, 62.5);
-    assert.equal(report.balances?.[0]?.used, 62.5);
-    assert.equal(report.balances?.[0]?.limit, 100);
+    assert.equal(report.balances?.[0]?.used, undefined);
+    assert.equal(report.balances?.[0]?.limit, undefined);
     assert.equal(report.balances?.find((b) => b.id === "burn_rate"), undefined);
     assert.equal(report.balances?.find((b) => b.id === "remaining_pct"), undefined);
     assert.equal(report.details?.find((d) => d.id === "burn_rate")?.value, "2.5M tokens/day");
@@ -125,8 +123,8 @@ test("usage discovery and fetchUsage read balances, burn rate, runway, and clear
     const cents = await fetchUsage({ filePath: balancesPath, providerId: "refuseless" });
     assert.equal(cents.status, "available");
     assert.equal(cents.balances?.[0]?.remaining, 0.33);
-    assert.equal(cents.balances?.[0]?.used, 0.33);
-    assert.equal(cents.balances?.[0]?.limit, 5.08);
+    assert.equal(cents.balances?.[0]?.used, undefined);
+    assert.equal(cents.balances?.[0]?.limit, undefined);
 
     // Case-insensitive providerId lookup, runwayHours >= 24 without runwayDays, and negative remaining clamp
     writeFileSync(
@@ -149,8 +147,8 @@ test("usage discovery and fetchUsage read balances, burn rate, runway, and clear
     assert.equal(overdrawn.windows.length, 0);
     assert.equal(overdrawn.balances?.length, 1);
     assert.equal(overdrawn.balances?.[0]?.remaining, -10);
-    assert.equal(overdrawn.balances?.[0]?.used, -10);
-    assert.equal(overdrawn.balances?.[0]?.limit, 100);
+    assert.equal(overdrawn.balances?.[0]?.used, undefined);
+    assert.equal(overdrawn.balances?.[0]?.limit, undefined);
     assert.equal(overdrawn.details?.find((d) => d.id === "runway")?.value, "2 days");
     assert.equal(overdrawn.details?.find((d) => d.id === "runway")?.tone, undefined);
 
@@ -164,39 +162,6 @@ test("usage discovery and fetchUsage read balances, burn rate, runway, and clear
     else process.env.API_TRACKER_BALANCES_PATH = prevBalances;
     if (prevIcons === undefined) delete process.env.API_TRACKER_ICONS_DIR;
     else process.env.API_TRACKER_ICONS_DIR = prevIcons;
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test("sidebar preview simplifies API Tracker combined dollar balance to remaining amount", () => {
-  const pairs = [
-    { remaining: 0.33, total: 5.08 },
-    { remaining: 2.74, total: 5 },
-  ];
-  assert.equal(simplifySidebarUsageValue("$0.33/$5.08", pairs), "$0.33");
-  assert.equal(simplifySidebarUsageValue(" $2.74 / $5.00 ", pairs), " $2.74 ");
-  assert.equal(simplifySidebarUsageValue("$1.00/$5.08", pairs), "$1.00/$5.08");
-  assert.equal(simplifySidebarUsageValue("$0.33/$6.00", pairs), "$0.33/$6.00");
-  assert.equal(simplifySidebarUsageValue("58%", pairs), "58%");
-});
-
-test("readSidebarPreviewPairs uses rounded cycle baselines and skips disabled entries", () => {
-  const dir = makeTempDir("hsu-sidebar-pairs-");
-  const balancesPath = path.join(dir, "balances.json");
-  try {
-    writeFileSync(
-      balancesPath,
-      JSON.stringify([
-        { id: "a", name: "A", baseline: 5.08, remaining: 0.327508 },
-        { id: "b", name: "B", baseline: 100, cycleBaseline: 50, remaining: 25 },
-        { id: "c", name: "C", baseline: 10, remaining: 5, disabled: true },
-      ]),
-    );
-    assert.deepEqual(readSidebarPreviewPairs(balancesPath), [
-      { remaining: 0.33, total: 5.08 },
-      { remaining: 25, total: 50 },
-    ]);
-  } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });

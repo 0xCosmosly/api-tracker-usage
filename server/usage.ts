@@ -5,9 +5,7 @@ import path from "node:path";
 import {
   balanceToneFromRemaining,
   hashAccountKey,
-  toneFromUsedPct,
   unavailable,
-  usedPctOf,
   type UsageAccount,
   type UsageBalance,
   type UsageDetail,
@@ -224,26 +222,6 @@ export function readBalancesFileSync(filePath = resolveBalancesFilePath()): Bala
   }
 }
 
-/**
- * USD remaining/total pairs that Paseo renders as combined balances. The
- * sidebar preview simplifies these back to the dollar amount remaining.
- */
-export function readSidebarPreviewPairs(
-  filePath = resolveBalancesFilePath(),
-): { remaining: number; total: number }[] {
-  const unique = new Map<string, { remaining: number; total: number }>();
-  for (const entry of readBalancesFileSync(filePath)) {
-    if (entry.disabled === true) continue;
-    const cycleTotal =
-      typeof entry.cycleBaseline === "number" && entry.cycleBaseline > 0 ? entry.cycleBaseline : entry.baseline;
-    const total = roundUsd(cycleTotal);
-    if (!(total > 0)) continue;
-    const remaining = roundUsd(entry.remaining);
-    unique.set(`${remaining}|${total}`, { remaining, total });
-  }
-  return [...unique.values()];
-}
-
 function defaultLabelForId(id: string): string {
   return id
     .split(/[-_]+/)
@@ -392,23 +370,17 @@ export async function fetchUsage(value: unknown): Promise<UsageReport> {
   }
 
   // Burn rate and runway stay as text details; burn rate doesn't need a
-  // second bold balance row. Remaining credits are one balance with a
-  // used/limit so Paseo shows "$remaining / $total" with a bar filled to the
-  // remaining percentage inside the usage card, but no bar in the sidebar
-  // preview (which only renders meters for windows).
+  // second bold balance row. Remaining credits are a single remaining-only
+  // balance so both the usage card and Paseo's sidebar preview show just the
+  // remaining dollar amount, without a "/ total" suffix or progress bar.
   const remainingUsd = roundUsd(entry.remaining);
-  const cycleTotal =
-    typeof entry.cycleBaseline === "number" && entry.cycleBaseline > 0 ? entry.cycleBaseline : entry.baseline;
-  const cycleTotalUsd = roundUsd(cycleTotal);
-  const rawUsedPct = cycleTotal > 0 ? usedPctOf(Math.max(0, cycleTotal - entry.remaining), cycleTotal) : null;
   const credits: UsageBalance = {
     id: "credits",
     label: "Remaining",
     shortLabel: "",
     remaining: remainingUsd,
-    ...(cycleTotalUsd > 0 ? { used: remainingUsd, limit: cycleTotalUsd } : {}),
     unit: "usd",
-    tone: runwayLow ? "warning" : rawUsedPct === null ? tone : toneFromUsedPct(rawUsedPct),
+    tone: runwayLow ? "warning" : tone,
   };
   const balances: UsageBalance[] = [credits];
 

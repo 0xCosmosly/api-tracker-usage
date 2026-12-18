@@ -6,14 +6,12 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { resolveAPITrackerIconsDirs, scanIconProviderIds } from "./server/icons";
 import { getSidebarState, putSidebarState } from "./server/sidebar-sync";
 import { getSidebarStateRpc, putSidebarStateRpc } from "./shared/sidebar-sync";
-import { getSidebarPreviewPairsRpc } from "./shared/sidebar-preview";
 import {
   discoverFallback,
   discoverProvider,
   fetchUsage,
   inputSchema,
   readBalancesFileSync,
-  readSidebarPreviewPairs,
   resolveBalancesFilePath,
   resolveProviderSpecs,
   SAFE_PROVIDER_ID,
@@ -120,7 +118,6 @@ function watchForNewProviders(
 export default function contribute(server: PluginServerContext) {
   server.handle(getSidebarStateRpc, getSidebarState);
   server.handle(putSidebarStateRpc, putSidebarState);
-  server.handle(getSidebarPreviewPairsRpc, () => ({ pairs: readSidebarPreviewPairs() }));
 
   const providers = resolveProviderSpecs();
   const registeredIds = new Set(providers.map((provider) => provider.id.toLowerCase()));
