@@ -2,6 +2,11 @@
 
 All notable changes to **API Tracker Usage** are documented in this file.
 
+## [0.2.1] - 2026-12-20
+
+### Added
+- **Plugin listing art:** Added `assets/icon.png` (API Tracker gauge-and-star app icon) and `assets/usage.png` (Usage view showing the Heimdallm and Refuseless cards with account labels redacted), declared in `paseo-plugin.json` and included in the package.
+
 ## [0.2.0] - 2026-12-18
 
 ### Fixed
