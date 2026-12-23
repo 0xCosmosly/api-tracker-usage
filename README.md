@@ -1,6 +1,6 @@
 # ⚡️ API Tracker Usage
 
-Paseo plugin for macOS that shows live AI credit balances, burn rate, and runway from API Tracker, and syncs Paseo's sidebar layout across Macs.
+Paseo plugin for macOS that shows live AI credit balances, burn rate, and runway from [API Tracker](https://github.com/0xCosmosly/api-tracker), and syncs Paseo's sidebar layout across Macs.
 
 ## What it does
 
@@ -11,25 +11,31 @@ Paseo plugin for macOS that shows live AI credit balances, burn rate, and runway
 
 ## Who it's for
 
-People using **Paseo** and **API Tracker** on macOS who want live AI credit balances inside Paseo and a consistent sidebar across two Macs.
+People using **Paseo** and **[API Tracker](https://github.com/0xCosmosly/api-tracker)** on macOS who want live AI credit balances inside Paseo and a consistent sidebar across two Macs.
 
 ## Install
+
+From the [Paseo plugin gallery](https://paseo.sh/plugins/0xcosmosly/api-tracker-usage):
+
+```bash
+paseo plugin add 0xcosmosly/api-tracker-usage
+```
+
+Or directly from GitHub:
 
 ```bash
 paseo plugin add git:0xCosmosly/api-tracker-usage
 ```
 
-> This plugin is not currently in the Paseo plugin gallery, so install it directly from GitHub above. Listing it in the gallery may be reconsidered in the future if there is enough adoption.
-
 ## How to use
 
-1. Keep **API Tracker** running so it updates your local `balances.json`.
+1. Keep **[API Tracker](https://github.com/0xCosmosly/api-tracker)** running so it updates your local `balances.json`.
 2. Enable plugins in Paseo and install this plugin.
 3. Open Paseo's **Usage** view to see remaining balances, burn rate, and runway for `omp`, `opencode`, and `pi` sessions. You can pin a balance to the sidebar.
 
 ## Requirements
 
-- macOS with **API Tracker** installed and running
+- macOS with **[API Tracker](https://github.com/0xCosmosly/api-tracker)** installed and running
 - **Harness Sync** on each Mac if you want cross-Mac sidebar sync
 - **Paseo** `>=0.21.3` with plugins enabled
 
@@ -50,7 +56,7 @@ API Tracker hasn't written a fresh reading in over 15 minutes, or the provider i
 - **Typecheck and test:** `npm run typecheck && npm test`
 - **Entry points:** `index.server.ts` (daemon plugin) and `index.client.tsx` (app client plugin)
 - **Main files:** `server/usage.ts` (reads `balances.json` and the exported icon manifest), `server/icons.ts` (copies API Tracker's exported SVGs), `server/sidebar-sync.ts` & `client/sidebar-sync.ts` (cross-Mac sidebar sync backed by `~/.paseo/sidebar-sync.json`)
-- **Don't change:** the `~/.paseo/sidebar-sync.json` schema (`shared/sidebar-sync.ts`) or `balances.json` / icon manifest contracts from `0xCosmosly/api-tracker`
+- **Don't change:** the `~/.paseo/sidebar-sync.json` schema (`shared/sidebar-sync.ts`) or `balances.json` / icon manifest contracts from [`0xCosmosly/api-tracker`](https://github.com/0xCosmosly/api-tracker)
 
 ## License
 
