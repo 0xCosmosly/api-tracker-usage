@@ -4,8 +4,8 @@ Paseo plugin for macOS that shows live AI credit balances, burn rate, and runway
 
 ## What it does
 
-- **Live Paseo usage cards:** Displays remaining USD credits, daily token burn rate, and runway for every active [API Tracker](https://github.com/0xCosmosly/api-tracker) provider.
-- **Automatic provider discovery:** Picks up new providers from API Tracker's exported provider manifest and copies the ready-to-use SVG icons it writes alongside `balances.json`.
+- **Live Paseo usage cards:** Displays remaining USD credits, daily token burn rate, and runway for every active [API Tracker](https://github.com/0xCosmosly/api-tracker) provider, and hides providers disabled in API Tracker.
+- **Automatic provider discovery:** Mirrors API Tracker's active provider list from `balances.json`, reloads when providers are added, removed, enabled, or disabled, and copies the ready-to-use SVG icons API Tracker writes alongside it.
 - **Cross-Mac sidebar sync:** Keeps Paseo project order, collapsed sections, view filters, and pinned usage lines in sync across Macs through `~/.paseo/sidebar-sync.json`; Harness Sync carries that file through iCloud.
 - **Zero extra API keys:** Reads API Tracker's local `balances.json` file directly with no extra accounts or network requests.
 
@@ -43,6 +43,9 @@ paseo plugin add git:0xCosmosly/api-tracker-usage
 
 **Do I need to configure API keys in Paseo?**
 No. All readings come from API Tracker's local `balances.json` file.
+
+**Why is a provider missing from Paseo?**
+It is disabled in API Tracker. Paseo mirrors the providers API Tracker currently shows, so disabled providers are not registered as usage sources.
 
 **How does sidebar sync work across two Macs?**
 The plugin saves your Paseo sidebar settings into `~/.paseo/sidebar-sync.json`; Harness Sync syncs that file through iCloud as part of its Paseo folder sync.

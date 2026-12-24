@@ -432,3 +432,59 @@ test("resolveProviderSpecs uses the exported icon manifest without balances.json
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("resolveProviderSpecs mirrors API Tracker by excluding disabled providers", () => {
+  const dir = makeTempDir("hsu-disabled-");
+  const prevBalances = process.env.API_TRACKER_BALANCES_PATH;
+  const prevIcons = process.env.API_TRACKER_ICONS_DIR;
+  try {
+    const iconsDir = path.join(dir, "icons");
+    const balancesPath = path.join(dir, "balances.json");
+    mkdirSync(iconsDir, { recursive: true });
+    for (const id of ["acme", "beta", "gamma"]) {
+      writeFileSync(path.join(iconsDir, `${id}.svg`), TINY_SVG);
+    }
+    writeFileSync(
+      path.join(iconsDir, "manifest.json"),
+      JSON.stringify([
+        { id: "acme", name: "Acme Pro", icon: "acme.svg" },
+        { id: "beta", name: "Beta AI", icon: "beta.svg" },
+        { id: "gamma", name: "Gamma AI", icon: "gamma.svg" },
+      ]),
+    );
+    process.env.API_TRACKER_BALANCES_PATH = balancesPath;
+    process.env.API_TRACKER_ICONS_DIR = iconsDir;
+
+    writeFileSync(
+      balancesPath,
+      JSON.stringify([
+        { id: "acme", name: "Acme Pro", baseline: 10, remaining: 5, disabled: false },
+        { id: "beta", name: "Beta AI", baseline: 0, remaining: 0, disabled: true },
+        { id: "gamma", name: "Gamma AI", baseline: 0, remaining: 0 },
+      ]),
+    );
+    assert.deepEqual(resolveProviderIds(), ["acme", "gamma"]);
+    assert.deepEqual(
+      resolveProviderSpecs().map((spec) => [spec.id, spec.label, spec.icon]),
+      [
+        ["acme", "Acme Pro", "icons/acme.svg"],
+        ["gamma", "Gamma AI", "icons/gamma.svg"],
+      ],
+    );
+
+    // Disabling every provider mirrors an empty API Tracker list, not the
+    // icon-manifest fallback.
+    writeFileSync(
+      balancesPath,
+      JSON.stringify([{ id: "beta", name: "Beta AI", baseline: 0, remaining: 0, disabled: true }]),
+    );
+    assert.deepEqual(resolveProviderIds(), []);
+    assert.deepEqual(resolveProviderSpecs(), []);
+  } finally {
+    if (prevBalances === undefined) delete process.env.API_TRACKER_BALANCES_PATH;
+    else process.env.API_TRACKER_BALANCES_PATH = prevBalances;
+    if (prevIcons === undefined) delete process.env.API_TRACKER_ICONS_DIR;
+    else process.env.API_TRACKER_ICONS_DIR = prevIcons;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

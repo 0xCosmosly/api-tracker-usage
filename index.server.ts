@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { resolveAPITrackerIconsDirs, scanIconProviderIds } from "./server/icons";
+import { resolveAPITrackerIconsDirs } from "./server/icons";
 import { getSidebarState, putSidebarState } from "./server/sidebar-sync";
 import { getSidebarStateRpc, putSidebarStateRpc } from "./shared/sidebar-sync";
 import {
@@ -11,10 +11,9 @@ import {
   discoverProvider,
   fetchUsage,
   inputSchema,
-  readBalancesFileSync,
   resolveBalancesFilePath,
+  resolveProviderIds,
   resolveProviderSpecs,
-  SAFE_PROVIDER_ID,
 } from "./server/usage";
 
 const API_TRACKER_CACHE_TTL_MS = 30_000;
@@ -33,10 +32,7 @@ function resolvePaseoCli(): string {
   return "paseo";
 }
 
-function watchForNewProviders(
-  registeredIds: ReadonlySet<string>,
-  iconById: ReadonlyMap<string, string>,
-): () => void {
+function watchForProviderChanges(registeredIds: ReadonlySet<string>): () => void {
   if (process.env.API_TRACKER_BALANCES_PATH || process.env.API_TRACKER_ICONS_DIR) {
     return () => {};
   }
@@ -48,17 +44,14 @@ function watchForNewProviders(
   const checkForChanges = () => {
     if (reloadTriggered) return;
 
-    const hasNewBalanceProvider = readBalancesFileSync().some((entry) => {
-      const lower = entry.id.trim().toLowerCase();
-      return SAFE_PROVIDER_ID.test(lower) && !registeredIds.has(lower);
-    });
-    const iconIds = scanIconProviderIds();
-    const hasNewIcon = iconIds.some((id) => {
-      const lower = id.toLowerCase();
-      return SAFE_PROVIDER_ID.test(lower) && !registeredIds.has(lower);
-    });
+    // Reload when API Tracker's active provider set changes (add, remove,
+    // enable, or disable) so Paseo's usage sources mirror the app.
+    const currentIds = resolveProviderIds();
+    const providerSetChanged =
+      currentIds.length !== registeredIds.size ||
+      currentIds.some((id) => !registeredIds.has(id));
 
-    if (!hasNewBalanceProvider && !hasNewIcon) return;
+    if (!providerSetChanged) return;
 
     reloadTriggered = true;
     try {
@@ -121,7 +114,6 @@ export default function contribute(server: PluginServerContext) {
 
   const providers = resolveProviderSpecs();
   const registeredIds = new Set(providers.map((provider) => provider.id.toLowerCase()));
-  const iconById = new Map(providers.map((provider) => [provider.id.toLowerCase(), provider.icon]));
 
   for (const provider of providers) {
     server.registerUsageSource({
@@ -148,5 +140,5 @@ export default function contribute(server: PluginServerContext) {
     fetch: fetchUsage,
   });
 
-  return watchForNewProviders(registeredIds, iconById);
+  return watchForProviderChanges(registeredIds);
 }

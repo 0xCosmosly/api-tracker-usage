@@ -212,14 +212,18 @@ export async function discoverProvider(
 
 export const SAFE_PROVIDER_ID = /^[a-z][a-z0-9._-]{0,63}$/;
 
-export function readBalancesFileSync(filePath = resolveBalancesFilePath()): BalanceEntry[] {
+function readBalancesFileSyncOrNull(filePath = resolveBalancesFilePath()): BalanceEntry[] | null {
   try {
     const raw = readFileSync(filePath, "utf8");
     const parsed = BalancesFileSchema.safeParse(JSON.parse(raw));
-    return parsed.success ? parsed.data : [];
+    return parsed.success ? parsed.data : null;
   } catch {
-    return [];
+    return null;
   }
+}
+
+export function readBalancesFileSync(filePath = resolveBalancesFilePath()): BalanceEntry[] {
+  return readBalancesFileSyncOrNull(filePath) ?? [];
 }
 
 function defaultLabelForId(id: string): string {
@@ -231,43 +235,57 @@ function defaultLabelForId(id: string): string {
 }
 
 /**
- * Builds provider metadata from API Tracker's exported icon manifest and
- * `balances.json`, falling back to the plugin's bundled icon set so a fresh
- * install still registers the built-in providers before API Tracker runs.
+ * Resolves the providers API Tracker currently shows in the app.
+ *
+ * `balances.json` is the source of truth once it exists: disabled providers
+ * stay in the file but must not register as Paseo usage sources. Before API
+ * Tracker has written balances (or if the file is unreadable), fall back to
+ * the exported icon manifest and bundled icon set so a fresh install still
+ * registers the built-in providers before API Tracker runs.
  */
-export function resolveProviderSpecs(): APITrackerProviderSpec[] {
+function resolveProviderMetadata(): Array<{ id: string; label: string }> {
   const iconDirs = resolveAPITrackerIconsDirs();
   const manifest = new Map(readProviderIconManifest(iconDirs).map((spec) => [spec.id, spec]));
   const byId = new Map<string, { id: string; label: string }>();
+  const balances = readBalancesFileSyncOrNull();
 
-  for (const spec of manifest.values()) {
-    byId.set(spec.id, { id: spec.id, label: spec.label ?? defaultLabelForId(spec.id) });
-  }
-
-  const pluginRoot = resolvePluginRootDir();
-  const bundledIconsDir = path.join(pluginRoot, "icons");
-  // Bundled icons are only a pre-export fallback; once API Tracker writes its
-  // manifest, stale plugin-local files must not register removed providers.
-  const iconScanDirs = manifest.size > 0 ? iconDirs : [...iconDirs, bundledIconsDir];
-  for (const iconId of scanIconProviderIds(iconScanDirs)) {
-    const lowerId = iconId.toLowerCase();
-    if (!SAFE_PROVIDER_ID.test(lowerId) || byId.has(lowerId)) continue;
-    byId.set(lowerId, { id: lowerId, label: defaultLabelForId(lowerId) });
-  }
-
-  for (const entry of readBalancesFileSync()) {
-    const lowerId = entry.id.trim().toLowerCase();
-    if (!SAFE_PROVIDER_ID.test(lowerId)) continue;
-    const existing = byId.get(lowerId);
-    const label = entry.name.trim() || defaultLabelForId(lowerId);
-    if (!existing) {
+  if (balances !== null) {
+    for (const entry of balances) {
+      if (entry.disabled === true) continue;
+      const lowerId = entry.id.trim().toLowerCase();
+      if (!SAFE_PROVIDER_ID.test(lowerId) || byId.has(lowerId)) continue;
+      const label =
+        entry.name.trim() || manifest.get(lowerId)?.label || defaultLabelForId(lowerId);
       byId.set(lowerId, { id: lowerId, label });
-    } else if (!manifest.has(lowerId)) {
-      existing.label = label;
+    }
+  } else {
+    for (const spec of manifest.values()) {
+      byId.set(spec.id, { id: spec.id, label: spec.label ?? defaultLabelForId(spec.id) });
+    }
+
+    const pluginRoot = resolvePluginRootDir();
+    const bundledIconsDir = path.join(pluginRoot, "icons");
+    // Bundled icons are only a pre-export fallback; once API Tracker writes its
+    // manifest, stale plugin-local files must not register removed providers.
+    const iconScanDirs = manifest.size > 0 ? iconDirs : [...iconDirs, bundledIconsDir];
+    for (const iconId of scanIconProviderIds(iconScanDirs)) {
+      const lowerId = iconId.toLowerCase();
+      if (!SAFE_PROVIDER_ID.test(lowerId) || byId.has(lowerId)) continue;
+      byId.set(lowerId, { id: lowerId, label: defaultLabelForId(lowerId) });
     }
   }
 
-  return [...byId.values()].map((spec) => ({
+  return [...byId.values()];
+}
+
+export function resolveProviderIds(): string[] {
+  return resolveProviderMetadata().map((spec) => spec.id);
+}
+
+export function resolveProviderSpecs(): APITrackerProviderSpec[] {
+  const iconDirs = resolveAPITrackerIconsDirs();
+  const pluginRoot = resolvePluginRootDir();
+  return resolveProviderMetadata().map((spec) => ({
     id: spec.id,
     label: spec.label,
     icon: ensureProviderIcon(spec.id, pluginRoot, iconDirs),
