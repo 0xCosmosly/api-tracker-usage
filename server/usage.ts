@@ -172,13 +172,11 @@ function toUsageAccount(
   entry: BalanceEntry,
   filePath: string,
   label: string | undefined,
-  provider = "omp",
 ): UsageAccount {
   return {
     key: stableAccountKey(entry.id),
     ...(label ? { label } : {}),
     harness: "API Tracker",
-    provider,
     input: { filePath, providerId: entry.id },
   };
 }
@@ -206,8 +204,7 @@ export async function discoverProvider(
     return [];
   }
 
-  const sessionProvider = scope.kind === "session" ? scope.provider : "omp";
-  return [toUsageAccount(entry, filePath, formatKnownAccountLabel(entry), sessionProvider)];
+  return [toUsageAccount(entry, filePath, formatKnownAccountLabel(entry))];
 }
 
 export const SAFE_PROVIDER_ID = /^[a-z][a-z0-9._-]{0,63}$/;
@@ -313,9 +310,8 @@ export async function discoverFallback(
       ? unknown.filter((item) => matchesSessionModel(scope, item.id))
       : unknown;
 
-  const sessionProvider = scope.kind === "session" ? scope.provider : "omp";
   return matching.map((entry) =>
-    toUsageAccount(entry, filePath, formatFallbackAccountLabel(entry), sessionProvider),
+    toUsageAccount(entry, filePath, formatFallbackAccountLabel(entry)),
   );
 }
 

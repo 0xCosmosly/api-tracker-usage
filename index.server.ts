@@ -120,7 +120,9 @@ export default function contribute(server: PluginServerContext) {
       id: `api-tracker-${provider.id}`,
       label: provider.label,
       icon: provider.icon,
-      providers: ["omp", "opencode", "pi"],
+      // API Tracker balances are host-level and independent of Paseo's own
+      // provider logins. Declaring provider hints here makes Paseo default-hide
+      // the card whenever those harnesses are disabled or unavailable.
       cacheTtlMs: API_TRACKER_CACHE_TTL_MS,
       input: inputSchema,
       discover: (scope) => discoverProvider(scope, provider.id),
@@ -133,7 +135,6 @@ export default function contribute(server: PluginServerContext) {
     id: "api-tracker",
     label: "API Tracker",
     icon: "icon.svg",
-    providers: ["omp", "opencode", "pi"],
     cacheTtlMs: API_TRACKER_CACHE_TTL_MS,
     input: inputSchema,
     discover: (scope) => discoverFallback(scope, registeredIds),

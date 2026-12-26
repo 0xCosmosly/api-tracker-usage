@@ -17,6 +17,7 @@ import {
   discoverFallback,
   discoverProvider,
   fetchUsage,
+  resolveProviderIds,
   resolveProviderSpecs,
 } from "../server/usage";
 import { getSidebarStateRpc, putSidebarStateRpc } from "../shared/sidebar-sync";
@@ -72,18 +73,24 @@ test("usage discovery and fetchUsage read balances, burn rate, runway, and clear
     const accounts = await discoverProvider({ kind: "global" }, "refuseless");
     assert.equal(accounts.length, 1);
     assert.equal(accounts[0]?.key, "refuseless");
+    // Accounts must not carry a Paseo provider hint: API Tracker balances are
+    // host-level, and a hint such as "omp" makes Paseo default-hide the card
+    // when that harness is disabled.
+    assert.equal(accounts[0]?.provider, undefined);
 
     const sessionMiss = await discoverProvider({ kind: "session", provider: "omp", env: {}, model: "heimdallm/x" }, "refuseless");
     assert.equal(sessionMiss.length, 0);
 
     const sessionHit = await discoverProvider({ kind: "session", provider: "omp", env: {}, model: "refuseless/deepseek" }, "refuseless");
     assert.equal(sessionHit.length, 1);
+    assert.equal(sessionHit[0]?.provider, undefined);
 
     const fallback = await discoverFallback({ kind: "global" }, new Set(["refuseless"]));
     assert.deepEqual(
       fallback.map((a) => a.key),
       ["custompro"],
     );
+    assert.equal(fallback[0]?.provider, undefined);
 
     const report = await fetchUsage({ filePath: balancesPath, providerId: "refuseless" });
     assert.equal(report.status, "available");
