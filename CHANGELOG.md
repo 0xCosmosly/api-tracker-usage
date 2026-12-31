@@ -2,11 +2,6 @@
 
 All notable changes to **API Tracker Usage** are documented in this file.
 
-## [0.2.4] - 2026-12-30
-
-### Changed
-- **Clarified API Tracker requirement:** Updated the plugin description (`paseo-plugin.json` and `package.json`) and the opening lines of `OVERVIEW.md` and `README.md` to lead with that this plugin works with the [API Tracker](https://github.com/0xCosmosly/api-tracker) macOS app and requires it.
-
 ## [0.2.3] - 2026-12-30
 
 ### Removed
