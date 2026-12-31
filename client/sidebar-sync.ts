@@ -4,6 +4,7 @@ import {
   applySnapshot,
   canSync,
   claimSidebarSyncOwner,
+  pickSidebarData,
   readMeta,
   readSnapshot,
   releaseSidebarSyncOwner,
@@ -42,14 +43,11 @@ export function startSidebarSync(client: PluginClientContext): () => void {
       const meta = readMeta();
       const { state: remote } = await client.rpc(getSidebarStateRpc, {});
 
-      // Settings from another Mac were written to localStorage after Paseo's
-      // window loaded, so it still shows the old ones: reload it first.
-      // Never fall back to lastSeen here, because local writes update lastSeen
-      // after windowLoadedAt() and would otherwise reload our own window.
+      // Apply incoming sidebar settings silently without forcing a reload.
+      // (Clear any legacy appliedAt flag from older versions so it never loops.)
       const appliedAt = meta?.appliedAt ?? 0;
       if (meta && appliedAt > 0 && windowLoadedAt() > 0 && windowLoadedAt() <= appliedAt) {
-        reloadWhenIdle();
-        return;
+        writeMeta({ lastSeen: meta.lastSeen, lastHash: meta.lastHash, ...(meta.normalizeNext ? { normalizeNext: true } : {}) });
       }
 
       // After that reload Paseo may tidy the settings. Take that as the new
@@ -64,10 +62,12 @@ export function startSidebarSync(client: PluginClientContext): () => void {
 
       // A newer change from the other Mac, and nothing changed here: apply it.
       // (On first run there is no history, so an existing shared file wins.)
+      // Compare only keys this plugin owns; other plugins (e.g. chat-todos)
+      // store unrelated data in the same shared file and must never reload Paseo.
       if (remote && remoteIsNew && !editedHere) {
-        if (stable(remote.data) !== localHash) {
+        if (stable(pickSidebarData(remote.data)) !== localHash) {
           applySnapshot(remote.data);
-          writeMeta({ lastSeen: remote.updatedAt, lastHash: stable(readSnapshot()), normalizeNext: true, appliedAt: Date.now() });
+          writeMeta({ lastSeen: remote.updatedAt, lastHash: stable(readSnapshot()), normalizeNext: true });
           reloadWhenIdle();
         } else {
           writeMeta({ lastSeen: remote.updatedAt, lastHash: localHash });
@@ -81,9 +81,9 @@ export function startSidebarSync(client: PluginClientContext): () => void {
         const { stored, state } = await client.rpc(putSidebarStateRpc, { updatedAt, data: local });
         if (stored) {
           writeMeta({ lastSeen: updatedAt, lastHash: localHash });
-        } else if (state && stable(state.data) !== localHash) {
+        } else if (state && stable(pickSidebarData(state.data)) !== localHash) {
           applySnapshot(state.data);
-          writeMeta({ lastSeen: state.updatedAt, lastHash: stable(readSnapshot()), normalizeNext: true, appliedAt: Date.now() });
+          writeMeta({ lastSeen: state.updatedAt, lastHash: stable(readSnapshot()), normalizeNext: true });
           reloadWhenIdle();
         } else if (state) {
           writeMeta({ lastSeen: state.updatedAt, lastHash: localHash });

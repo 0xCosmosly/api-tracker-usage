@@ -16,8 +16,8 @@ When running on desktop or web, a background sync helper keeps Paseo sidebar ord
 
 ## Capabilities, data, and limits
 
-- **Reads:** `~/Library/Application Support/APITracker/balances.json` and the API Tracker-exported `icons/manifest.json` + SVG icons in `~/Library/Application Support/APITracker/icons`.
+- **Reads:** `~/Library/Application Support/APITracker/balances.json` and the API Tracker-exported `icons/manifest.json` + SVG icons in `~/Library/Application Support/APITracker/icons`; `~/.paseo/plugin-data/api-tracker-usage/routerplus-pass.json` for RouterPlus Pass numbers.
 - **Writes:** Plugin-local provider SVG icons under `icons/`, sidebar layout state at `~/.paseo/sidebar-sync.json`, and Paseo sidebar keys and sync metadata (`api-tracker:sidebar-sync`) in browser `localStorage`.
 - **Process and window actions:** Spawns the `paseo` CLI (`paseo plugin reload`) in the background when API Tracker's active provider set changes, and reloads the Paseo window when hidden or idle for 60 seconds after applying a newer sidebar layout from another Mac.
-- **Network:** Does not make external network requests; only reads local files and communicates with the Paseo daemon over local RPC.
-- **Limitations:** Usage data reflects the freshness of API Tracker's last poll (readings older than 15 minutes are flagged as stale).
+- **Network:** No network requests; RouterPlus Pass numbers come from the local `routerplus-pass.json` file written by another job. No browser cookie or Keychain access.
+- **Limitations:** Usage data reflects the freshness of API Tracker's last poll (readings older than 15 minutes are flagged as stale). RouterPlus Pass windows come from `routerplus-pass.json`; a missing or invalid file shows `No reading yet`, a passed month reset drops the stale `Month` window, and a reading older than 90 minutes adds a `Checked <local time>` detail. No plan badge, renewal text, credit, or cost rows are shown.

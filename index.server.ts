@@ -4,8 +4,26 @@ import os from "node:os";
 import path from "node:path";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { resolveAPITrackerIconsDirs } from "./server/icons";
-import { getSidebarState, putSidebarState } from "./server/sidebar-sync";
-import { getSidebarStateRpc, putSidebarStateRpc } from "./shared/sidebar-sync";
+import {
+  configureSidebarSync,
+  getSidebarState,
+  getSidebarSyncStatus,
+  putSidebarState,
+  startSidebarMirrorLoop,
+  syncSidebarMirror,
+} from "./server/sidebar-sync";
+import {
+  getSidebarStateRpc,
+  getSidebarSyncStatusRpc,
+  putSidebarStateRpc,
+  sidebarSyncSettings,
+} from "./shared/sidebar-sync";
+import {
+  ROUTERPLUS_CACHE_TTL_MS,
+  discoverRouterPlus,
+  fetchRouterPlusUsage,
+  routerPlusInputSchema,
+} from "./server/routerplus";
 import {
   discoverFallback,
   discoverProvider,
@@ -109,8 +127,27 @@ function watchForProviderChanges(registeredIds: ReadonlySet<string>): () => void
 }
 
 export default function contribute(server: PluginServerContext) {
+  const settingsHandle = server.registerSettings(sidebarSyncSettings);
+  void settingsHandle
+    .read()
+    .then((state) => {
+      if (state.status === "ready") {
+        configureSidebarSync(state.values);
+        void syncSidebarMirror();
+      }
+    })
+    .catch(() => {});
+  const stopSettingsSub = settingsHandle.subscribe((state) => {
+    if (state.status === "ready") {
+      configureSidebarSync(state.values);
+      void syncSidebarMirror();
+    }
+  });
+  const stopMirrorLoop = startSidebarMirrorLoop();
+
   server.handle(getSidebarStateRpc, getSidebarState);
-  server.handle(putSidebarStateRpc, putSidebarState);
+  server.handle(putSidebarStateRpc, (input) => putSidebarState(input));
+  server.handle(getSidebarSyncStatusRpc, () => getSidebarSyncStatus());
 
   const providers = resolveProviderSpecs();
   const registeredIds = new Set(providers.map((provider) => provider.id.toLowerCase()));
@@ -141,5 +178,21 @@ export default function contribute(server: PluginServerContext) {
     fetch: fetchUsage,
   });
 
-  return watchForProviderChanges(registeredIds);
+  // RouterPlus Pass windows from the local numbers-only routerplus-pass.json file.
+  server.registerUsageSource({
+    id: "routerplus",
+    label: "RouterPlus",
+    icon: "icons/routerplus.svg",
+    cacheTtlMs: ROUTERPLUS_CACHE_TTL_MS,
+    input: routerPlusInputSchema,
+    discover: (scope) => discoverRouterPlus(scope),
+    fetch: (input) => fetchRouterPlusUsage(input),
+  });
+
+  const stopWatcher = watchForProviderChanges(registeredIds);
+  return () => {
+    stopWatcher();
+    stopMirrorLoop();
+    stopSettingsSub();
+  };
 }

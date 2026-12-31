@@ -128,6 +128,21 @@ export function readSnapshot(): Record<string, unknown> | null {
   return data;
 }
 
+export function pickSidebarData(data: Record<string, unknown>): Record<string, unknown> {
+  const picked: Record<string, unknown> = {};
+  for (const key of WHOLE_KEYS) {
+    if (!(key in data)) continue;
+    picked[key] = key === SIDEBAR_VIEW_KEY ? stripSidebarViewFilters(data[key]) : data[key];
+  }
+  const incoming = data[APP_SETTINGS_KEY];
+  if (incoming && typeof incoming === "object" && !Array.isArray(incoming)) {
+    picked[APP_SETTINGS_KEY] = Object.fromEntries(
+      Object.entries(incoming as Record<string, unknown>).filter(([field]) => isSidebarSetting(field)),
+    );
+  }
+  return picked;
+}
+
 export function applySnapshot(data: Record<string, unknown>): void {
   const s = storage();
   if (!s) return;
@@ -217,14 +232,10 @@ export function stopReload(): void {
 }
 
 export function reloadWhenIdle(): void {
-  const w = appWindow();
-  if (reloadTimer || !w.location) return;
-  watchInput(w);
-  const idle = () =>
-    w.document?.hidden === true || Date.now() - lastInput >= IDLE_MS;
-  const tryReload = () => { if (idle()) w.location?.reload(); };
-  reloadTimer = setInterval(tryReload, 2_000);
-  tryReload();
+  // Never force-reload the live Paseo desktop window — doing so flickers
+  // the app and interrupts active sessions. Synced sidebar settings are
+  // already written to localStorage and apply on the next normal reload.
+  stopReload();
 }
 
 /** When Paseo's main window loaded (ms since 1970), or 0 when unknown. */

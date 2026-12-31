@@ -2,6 +2,16 @@
 
 All notable changes to **API Tracker Usage** are documented in this file.
 
+## [0.3.0] - 2026-12-30
+
+### Added
+- **Built-in cross-Mac sidebar sync folder:** Added a **Sidebar Sync** plugin settings screen (`enabled` toggle and configurable `syncFolder` defaulting to `~/Library/Mobile Documents/com~apple~CloudDocs/API Tracker Usage`; any shared folder is allowed). `~/.paseo/sidebar-sync.json` remains the local file and is mirrored atomically with the sync folder (newest `updatedAt` wins), so cross-Mac sidebar sync works without Harness Sync.
+- **iCloud and conflict safety:** Skips overwriting `.icloud` placeholders, dataless files, or corrupt/partial files; handles absent iCloud Drive gracefully; merges conflict copies (iCloud, Dropbox, Syncthing) by newest `updatedAt`; deduplicates writes by canonical JSON to prevent ping-pong loops when coexisting with Harness Sync.
+- **RouterPlus Pass usage card:** Added a `routerplus` usage source that reads the local numbers-only `~/.paseo/plugin-data/api-tracker-usage/routerplus-pass.json` file to display `Month` and active `First day` quota windows with the `currentColor` RouterPlus icon (showing `No reading yet` when missing or invalid, and a `Checked <local time>` detail when older than 90 minutes).
+
+### Fixed
+- **Preserve other plugins' keys:** Merging local writes, mirror syncs, and conflict copies preserves unknown top-level keys and `data` keys owned by other plugins (such as Magic To-Do's `chat-todos`). Corrupt local files are never overwritten or downgraded to legacy pre-0.2 paths.
+
 ## [0.2.1] - 2026-12-20
 
 ### Added

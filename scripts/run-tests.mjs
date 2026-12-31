@@ -31,6 +31,7 @@ try {
     "client/sidebar-sync.ts",
     "client/web.ts",
     "server/icons.ts",
+    "server/routerplus.ts",
     "server/sidebar-sync.ts",
     "server/usage.ts",
     "shared/sidebar-sync.ts",
@@ -58,6 +59,11 @@ try {
   rewriteRelativeImports(outDir);
   const res = spawnSync(process.execPath, ["--test", path.join(outDir, "test", "plugin.test.js")], {
     stdio: "inherit",
+    env: {
+      ...process.env,
+      PASEO_HOME: path.join(outDir, "paseo-home"),
+      API_TRACKER_ICLOUD_DRIVE_ROOT: path.join(outDir, "icloud-root"),
+    },
   });
   process.exitCode = res.status ?? 1;
 } finally {
