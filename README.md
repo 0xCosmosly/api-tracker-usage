@@ -1,6 +1,6 @@
 # ⚡️ API Tracker Usage
 
-Paseo plugin for macOS that shows live AI credit balances, burn rate, and runway from [API Tracker](https://github.com/0xCosmosly/api-tracker), and syncs Paseo's sidebar layout across Macs.
+Works with the **[API Tracker](https://github.com/0xCosmosly/api-tracker)** macOS app (**required**). Paseo plugin that shows live AI credit balances, burn rate, and runway from API Tracker, and syncs Paseo's sidebar layout across Macs.
 
 ## What it does
 

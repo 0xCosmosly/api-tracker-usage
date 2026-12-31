@@ -1,6 +1,6 @@
 # API Tracker Usage
 
-Shows live AI credit balances, token burn rate, and runway from API Tracker inside Paseo, and syncs Paseo's sidebar layout across Macs.
+Works with the **[API Tracker](https://github.com/0xCosmosly/api-tracker)** macOS app (**required**). Shows live AI credit balances, token burn rate, and runway from API Tracker inside Paseo, and syncs Paseo's sidebar layout across Macs.
 
 ## How it works
 
