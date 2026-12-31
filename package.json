@@ -1,6 +1,6 @@
 {
   "name": "api-tracker-usage",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Paseo plugin for macOS that shows live AI credit balances, burn rate, and runway from API Tracker, and syncs Paseo's sidebar layout across Macs.",
   "license": "MIT",
   "repository": {

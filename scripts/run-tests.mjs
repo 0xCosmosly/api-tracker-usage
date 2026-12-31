@@ -31,7 +31,6 @@ try {
     "client/sidebar-sync.ts",
     "client/web.ts",
     "server/icons.ts",
-    "server/routerplus.ts",
     "server/sidebar-sync.ts",
     "server/usage.ts",
     "shared/sidebar-sync.ts",

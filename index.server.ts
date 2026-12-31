@@ -19,12 +19,6 @@ import {
   sidebarSyncSettings,
 } from "./shared/sidebar-sync";
 import {
-  ROUTERPLUS_CACHE_TTL_MS,
-  discoverRouterPlus,
-  fetchRouterPlusUsage,
-  routerPlusInputSchema,
-} from "./server/routerplus";
-import {
   discoverFallback,
   discoverProvider,
   fetchUsage,
@@ -176,17 +170,6 @@ export default function contribute(server: PluginServerContext) {
     input: inputSchema,
     discover: (scope) => discoverFallback(scope, registeredIds),
     fetch: fetchUsage,
-  });
-
-  // RouterPlus Pass windows from the local numbers-only routerplus-pass.json file.
-  server.registerUsageSource({
-    id: "routerplus",
-    label: "RouterPlus",
-    icon: "icons/routerplus.svg",
-    cacheTtlMs: ROUTERPLUS_CACHE_TTL_MS,
-    input: routerPlusInputSchema,
-    discover: (scope) => discoverRouterPlus(scope),
-    fetch: (input) => fetchRouterPlusUsage(input),
   });
 
   const stopWatcher = watchForProviderChanges(registeredIds);

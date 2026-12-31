@@ -2,6 +2,14 @@
 
 All notable changes to **API Tracker Usage** are documented in this file.
 
+## [0.2.3] - 2026-12-30
+
+### Removed
+- **RouterPlus usage card:** Removed the `routerplus` usage source, `server/routerplus.ts`, `icons/routerplus.svg`, test fixture, tests, and doc mentions. RouterPlus now lives in the `usage-auto-refresh` (R3 Code) plugin using the same `routerplus` source ID and local data file (`~/.paseo/plugin-data/api-tracker-usage/routerplus-pass.json`, left untouched). Heimdallm and other API Tracker usage cards are unchanged.
+
+### Changed
+- **Docs alignment:** Updated `OVERVIEW.md` and `README.md` to accurately describe the built-in configurable sidebar sync folder and local-only data access.
+
 ## [0.2.2] - 2026-12-30
 
 ### Added
