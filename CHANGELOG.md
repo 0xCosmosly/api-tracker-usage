@@ -2,7 +2,7 @@
 
 All notable changes to **API Tracker Usage** are documented in this file.
 
-## [0.3.0] - 2026-12-30
+## [0.2.2] - 2026-12-30
 
 ### Added
 - **Built-in cross-Mac sidebar sync folder:** Added a **Sidebar Sync** plugin settings screen (`enabled` toggle and configurable `syncFolder` defaulting to `~/Library/Mobile Documents/com~apple~CloudDocs/API Tracker Usage`; any shared folder is allowed). `~/.paseo/sidebar-sync.json` remains the local file and is mirrored atomically with the sync folder (newest `updatedAt` wins), so cross-Mac sidebar sync works without Harness Sync.
